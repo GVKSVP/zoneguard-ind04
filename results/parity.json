@@ -1,0 +1,7 @@
+{
+  "model": "ppe.onnx",
+  "photos": 50,
+  "boxes": 620,
+  "same_boxes": 620,
+  "largest_score_difference": 2.6017427444458008e-05
+}

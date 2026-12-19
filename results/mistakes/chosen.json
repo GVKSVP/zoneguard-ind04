@@ -1,0 +1,38 @@
+[
+  {
+    "file": "03.jpg",
+    "photo": "source-473c9faf0e4f5803ad615ecc681b2a2e",
+    "gear": "helmet",
+    "truth": "wearing",
+    "model": "missing",
+    "person_height_px": 220,
+    "reason": "The helmet is black, so it looks like dark hair."
+  },
+  {
+    "file": "10.jpg",
+    "photo": "source-47de682b0dee4fa2a0733219b8dbc82c",
+    "gear": "helmet",
+    "truth": "missing",
+    "model": "person not found",
+    "person_height_px": 40,
+    "reason": "The person is tiny: 40 pixels tall."
+  },
+  {
+    "file": "18.jpg",
+    "photo": "ultralytics-ppe-nov2026-302",
+    "gear": "vest",
+    "truth": "missing",
+    "model": "wearing",
+    "person_height_px": 677,
+    "reason": "An ordinary yellow waistcoat looks like a safety vest."
+  },
+  {
+    "file": "19.jpg",
+    "photo": "ultralytics-ppe-nov2026-563",
+    "gear": "vest",
+    "truth": "wearing",
+    "model": "missing",
+    "person_height_px": 1004,
+    "reason": "Work clothes with thin reflective strips count as a vest here, but the model expects a bright one."
+  }
+]

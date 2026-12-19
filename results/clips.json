@@ -37,7 +37,7 @@
           "start": 5.5,
           "end": 13.875,
           "alerts": 1,
-          "seconds_until_alert": 0.5
+          "seconds_until_alert": 0.625
         }
       ],
       "false_alerts": []
@@ -65,7 +65,7 @@
           "start": 0.625,
           "end": 13.875,
           "alerts": 1,
-          "seconds_until_alert": 0.375
+          "seconds_until_alert": 0.125
         },
         {
           "kind": "camera",

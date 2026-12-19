@@ -7,6 +7,7 @@ every new measurement or screenshot. (Changes made by hand in PowerPoint are ove
 import json
 from pathlib import Path
 
+import cv2
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -17,6 +18,8 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from edge import data_per_day, most_cameras
+from monitor import blur_faces
+from rules import Person
 
 TEAM = "[Team name]"
 MEMBERS = "[Member names]"
@@ -217,13 +220,16 @@ def slide_1(deck):
     slide = new_slide(deck, 1, "Problem Statement", "A helmet in the picture is not always on a head",
         "This is problem IND04: checking safety gear in real time, close to the camera. "
         "In 2023, registered factories in India reported 1,090 deaths, from many causes, not only missing gear. "
-        "The man on the left has a helmet, but it is in his hand. "
+        "The worker on the left has a helmet, but only in the hand. "
         "A simple detector sees a helmet and may think that all is well. "
         "This photo is a test scene that we built.")
     title = slide.shapes.title
     title.left, title.top, title.width, title.height = Inches(0.6), Inches(0.75), Inches(5.6), Inches(1.3)
-    picture(slide, "samples/photo_helmet_in_hand.jpg", 6.6, 0, 6.733, 7.5,
-            "Warehouse test scene: one man carries his helmet in his hand, another wears helmet and vest", True)
+    photo = cv2.imread("samples/photo_helmet_in_hand.jpg")
+    blur_faces(photo, [Person((232, 184, 423, 592)), Person((506, 208, 616, 542))])
+    cv2.imwrite(str(SHOTS / "helmet_in_hand.jpg"), photo)
+    picture(slide, SHOTS / "helmet_in_hand.jpg", 6.6, 0, 6.733, 7.5,
+            "Warehouse test scene: one worker carries a helmet in the hand, another wears helmet and vest", True)
     # These marks explain the problem. They are drawn by us and are not model output.
     box(slide, 6.72, 4.2, 1.28, 1.0, fill=None, outline=RED, shape=MSO_SHAPE.OVAL)
     box(slide, 6.85, 5.3, 1.9, 0.45, "In the hand", RED, 16, DARK)
@@ -298,7 +304,7 @@ def slide_4(deck):
     box(slide, 11.48, 2.2, 1.25, 1.35, "Text alert only", AMBER, 18, DARK)
 
     text(slide, 0.6, 3.95, 7.4, 0.35, f"People without gear, on {show(photos)} unseen test photos", 18, WHITE, True)
-    rows = [["", "Total", "Caught", "Missed", "Can't tell", "False alarms"]]
+    rows = [["", "Total", "Caught", "Not noticed", "Can't tell", "False alarms"]]
     rows += [[name] + [show(v) for v in violation_row(gear)] for name, gear in (("No helmet", "helmet"), ("No vest", "vest"))]
     table(slide, 0.6, 4.4, [1.5, 1.15, 1.15, 1.15, 1.15, 1.4], 0.62, rows, [WHITE, WHITE, GREEN, RED, AMBER, RED], 18)
 
@@ -346,8 +352,8 @@ def slide_5(deck):
 def slide_6(deck):
     cameras, mbps, alerts, size, fps = 8, 4, 50, 500, 2  # our assumptions, shown on the slide
     video_gb, alerts_mb = data_per_day(cameras, mbps, alerts, size)
-    ms = read("latency_cpu", "ppe", "total", "median_ms")
-    possible = None if ms is None else most_cameras(fps, ms)
+    speeds = [read(f"latency_{place}", "ppe", "total", "median_ms") for place in ("cpu", "gpu")]
+    cpu, gpu = (show(None if ms is None else most_cameras(fps, ms)) for ms in speeds)
     clips = show(read("clips", "clips") and len(read("clips", "clips")))
     slide = new_slide(deck, 6, "Scalability & Future Scope", "More cameras, but still only text leaves the site",
         "If eight cameras sent full video to a cloud, that would be a lot of data each day. "
@@ -361,8 +367,8 @@ def slide_6(deck):
     text(slide, 4.25, 2.9, 0.8, 0.5, "vs", 24, GREY, True, PP_ALIGN.CENTER)
     box(slide, 5.1, 1.75, 3.0, 2.9, [(f"{alerts_mb:.1f} MB", 44, DARK, True), ("per day for", 18, DARK, False),
         ("text alerts only", 18, DARK, False)], AMBER)
-    box(slide, 8.6, 1.75, 4.13, 2.9, [(show(possible), 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, WHITE, False),
-        (f"Laptop simulation: {hardware('cpu')}", 14, GREY, False)])
+    box(slide, 8.6, 1.75, 4.13, 2.9, [(f"{cpu} to {gpu}", 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, WHITE, False),
+        ("Laptop simulation: processor", 14, GREY, False), ("to graphics card", 14, GREY, False)])
     steps = [("Now", f"One laptop, {clips} test clips"), ("Next", "One small local box per area"), ("Later", "Many sites, one alert view")]
     for i, (when, what) in enumerate(steps):
         box(slide, 0.6 + i * 4.1, 5.0, 3.95, 1.3, [(when, 20, AMBER, True), (what, 18, WHITE, False)],

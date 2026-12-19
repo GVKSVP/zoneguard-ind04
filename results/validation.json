@@ -1,50 +1,76 @@
 {
   "model": "ppe.onnx",
   "thresholds": {
-    "person": 0.425,
-    "helmet": 0.326,
-    "vest": 0.368,
-    "no_helmet": 0.112,
-    "no_vest": 0.126,
-    "forklift": 0.182
+    "person": 0.549,
+    "helmet": 0.392,
+    "vest": 0.446,
+    "no_helmet": 0.206,
+    "no_vest": 0.109,
+    "forklift": 0.47
   },
   "per_class": {
     "person": {
-      "precision": 0.9801324503311258,
-      "recall": 0.9230769230769231,
-      "ap50": 0.9611424176354251,
+      "precision": 0.9889135254988913,
+      "recall": 0.9272349272349273,
+      "ap50": 0.968017837180675,
       "boxes": 481
     },
     "helmet": {
-      "precision": 0.9283154121863799,
-      "recall": 0.8809523809523809,
-      "ap50": 0.8948219239453321,
+      "precision": 0.9731800766283525,
+      "recall": 0.8639455782312925,
+      "ap50": 0.9047031551115271,
       "boxes": 294
     },
     "vest": {
-      "precision": 0.9548192771084337,
-      "recall": 0.9323529411764706,
-      "ap50": 0.9624759864881097,
+      "precision": 0.9843260188087775,
+      "recall": 0.9235294117647059,
+      "ap50": 0.9708787286876293,
       "boxes": 340
     },
     "no_helmet": {
-      "precision": 0.6820512820512821,
-      "recall": 0.7430167597765364,
-      "ap50": 0.7342795414883158,
+      "precision": 0.8045977011494253,
+      "recall": 0.7821229050279329,
+      "ap50": 0.7928719162592256,
       "boxes": 179
     },
     "no_vest": {
-      "precision": 0.7874015748031497,
-      "recall": 0.7692307692307693,
-      "ap50": 0.764805884787385,
+      "precision": 0.8346456692913385,
+      "recall": 0.8153846153846154,
+      "ap50": 0.8123279652917921,
       "boxes": 130
     },
     "forklift": {
-      "precision": 0.9242424242424242,
-      "recall": 0.8356164383561644,
-      "ap50": 0.8455853922763893,
+      "precision": 0.9076923076923077,
+      "recall": 0.8082191780821918,
+      "ap50": 0.8256126132115689,
       "boxes": 73
     }
   },
-  "map50": 0.8605185244368262
+  "violations": {
+    "helmet": {
+      "people_without": 160,
+      "caught": 137,
+      "missed_called_wearing": 6,
+      "missed_cant_tell": 11,
+      "missed_person_not_found": 6,
+      "people_wearing": 275,
+      "false_alarms_on_wearers": 6,
+      "false_alarms_other": 8,
+      "cant_tell": 24,
+      "judged_people": 422
+    },
+    "vest": {
+      "people_without": 112,
+      "caught": 99,
+      "missed_called_wearing": 3,
+      "missed_cant_tell": 4,
+      "missed_person_not_found": 6,
+      "people_wearing": 325,
+      "false_alarms_on_wearers": 4,
+      "false_alarms_other": 4,
+      "cant_tell": 13,
+      "judged_people": 428
+    }
+  },
+  "map50": 0.8790687026237364
 }

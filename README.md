@@ -50,13 +50,67 @@ No key, internet connection or graphics card is needed after the installation.
 
 A longer explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
-<!-- RESULTS -->
+## Results
+
+Measured once on **100 photos that the model never saw** in training. All numbers come from files in `results/`.
+
+| | Without a helmet | Without a vest |
+|---|---|---|
+| **Caught** | **48 of 61** | **41 of 49** |
+| Missed | 13 | 8 |
+| – called "wearing" | 3 | 2 |
+| – "can't tell", sent to a human | 7 | 3 |
+| – person not found | 3 | 3 |
+| False alarms | 7 | 6 |
+
+| Harder situations (test photos) | No helmet: caught | No vest: caught | False alarms |
+|---|---|---|---|
+| crowded (5 or more people) | 13 of 23 | 6 of 10 | 6 |
+| far away (under 15% of picture height) | 9 of 20 | 8 of 14 | 6 |
+| dark photo | 6 of 6 | 1 of 2 | 0 |
+| partly hidden by another person | 2 of 2 | 2 of 2 | 4 |
+| all photos made dark (25% light) | 44 of 61 | 38 of 49 | 17 |
+| all photos blurred | 34 of 61 | 32 of 49 | 22 |
+
+The last two rows use the same photos, made dark or blurred by us.
+
+| The model looks for | Precision | Recall | mAP50 | Examples |
+|---|---|---|---|---|
+| person | 99.5% | 93.4% | 97.5% | 228 |
+| helmet | 97.1% | 88.2% | 93.6% | 152 |
+| vest | 98.7% | 88.7% | 95.0% | 168 |
+| no helmet | 75.4% | 70.3% | 75.2% | 74 |
+| no vest | 69.4% | 86.2% | 81.7% | 58 |
+| forklift | 100.0% | 82.1% | 88.6% | 28 |
+
+Mean mAP50: 88.6%.
+
+**Video alerts:** 6 of 6 planned events in four synthetic clips raised an alert, with 0 repeated and 0 false alerts. This checks the alert logic and is too small to prove accuracy.
+
+**Speed** (one picture, all steps; laptop, not a small edge device):
+
+| Hardware | Typical (median) | Slow case (95th percentile) |
+|---|---|---|
+| Intel(R) Core(TM) i7-14650HX | 131 ms | 151 ms |
+| NVIDIA GeForce RTX 5060 Laptop GPU | 34 ms | 50 ms |
+
+**Why this model?** We compared three on the validation photos and chose the one that missed the fewest people:
+
+| Model | No helmet: caught | No vest: caught | False alarms |
+|---|---|---|---|
+| Nano, 640 pixels | 116 of 160 | 80 of 112 | 17 |
+| Small, 640 pixels | 128 of 160 | 91 of 112 | 25 |
+| **Small, 960 pixels (used)** | 137 of 160 | 99 of 112 | 22 |
+
+The ONNX file gave the same 620 of 620 boxes as the original model on 50 photos.
 
 ## Limits
 
 - The model learned from 700 photos, some of them computer-made. It must be tested on photos from the real site before use.
 - Small, far-away people and bare heads are the hardest.
 - The video clips are synthetic. They test the alert logic, not accuracy in a real factory.
+- Some labels in the photo set can be argued about, for example grey caps or work jackets with thin reflective strips. We did not change the test labels.
+- The halls in the clips and sample photos come from validation and test photos, with the original people removed. The people in them were never used for training.
 - Zones and distances are judged from a flat picture, not measured in metres.
 - The robot signal is a switch in the app. No real robot or small edge device was used.
 - The control room shows pre-recorded detections with live rules. "Check a photo" runs the model live.
@@ -67,13 +121,16 @@ Install PyTorch and `requirements-train.txt`, download the dataset from the link
 
 ```
 python prepare_data.py
-python train.py
-python train.py --export
+python train.py --name ppe_s
+python train.py --name ppe_n --model yolo26n.pt
+python train.py --name ppe_s960 --size 960 --batch 8
+python train.py --name ppe_s960 --size 960 --export     (the same for the other two, with their own name and size)
+python evaluate.py compare                              (then copy the best one to models/ppe.onnx)
 python make_clips.py
 python evaluate.py thresholds
 python evaluate.py clips
 python evaluate.py test
-python benchmark.py
+python benchmark.py                                     (and --gpu)
 pytest
 ```
 

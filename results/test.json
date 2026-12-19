@@ -1,0 +1,235 @@
+{
+  "model": "ppe.onnx",
+  "photos": 100,
+  "thresholds": {
+    "person": 0.549,
+    "helmet": 0.392,
+    "vest": 0.446,
+    "no_helmet": 0.206,
+    "no_vest": 0.109,
+    "forklift": 0.47
+  },
+  "per_class": {
+    "person": {
+      "boxes": 228,
+      "precision": 0.9953271028037384,
+      "recall": 0.9342105263157895,
+      "ap50": 0.9751485810433689
+    },
+    "helmet": {
+      "boxes": 152,
+      "precision": 0.9710144927536232,
+      "recall": 0.881578947368421,
+      "ap50": 0.9364719064673086
+    },
+    "vest": {
+      "boxes": 168,
+      "precision": 0.9867549668874173,
+      "recall": 0.8869047619047619,
+      "ap50": 0.949749463096645
+    },
+    "no_helmet": {
+      "boxes": 74,
+      "precision": 0.7536231884057971,
+      "recall": 0.7027027027027027,
+      "ap50": 0.7518287175787901
+    },
+    "no_vest": {
+      "boxes": 58,
+      "precision": 0.6944444444444444,
+      "recall": 0.8620689655172413,
+      "ap50": 0.8168476846908093
+    },
+    "forklift": {
+      "boxes": 28,
+      "precision": 1.0,
+      "recall": 0.8214285714285714,
+      "ap50": 0.8859447004608295
+    }
+  },
+  "map50": 0.8859985088896251,
+  "violations": {
+    "helmet": {
+      "people_without": 61,
+      "caught": 48,
+      "missed_called_wearing": 3,
+      "missed_cant_tell": 7,
+      "missed_person_not_found": 3,
+      "people_wearing": 143,
+      "false_alarms_on_wearers": 6,
+      "false_alarms_other": 1,
+      "cant_tell": 11,
+      "judged_people": 197
+    },
+    "vest": {
+      "people_without": 49,
+      "caught": 41,
+      "missed_called_wearing": 2,
+      "missed_cant_tell": 3,
+      "missed_person_not_found": 3,
+      "people_wearing": 158,
+      "false_alarms_on_wearers": 5,
+      "false_alarms_other": 1,
+      "cant_tell": 9,
+      "judged_people": 200
+    }
+  },
+  "hard": {
+    "crowded (5 or more people)": {
+      "helmet": {
+        "people_without": 23,
+        "caught": 13,
+        "missed_called_wearing": 3,
+        "missed_cant_tell": 4,
+        "missed_person_not_found": 3,
+        "people_wearing": 35,
+        "false_alarms_on_wearers": 4,
+        "false_alarms_other": 0,
+        "cant_tell": 6,
+        "judged_people": 53
+      },
+      "vest": {
+        "people_without": 10,
+        "caught": 6,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 2,
+        "missed_person_not_found": 2,
+        "people_wearing": 48,
+        "false_alarms_on_wearers": 2,
+        "false_alarms_other": 0,
+        "cant_tell": 4,
+        "judged_people": 53
+      }
+    },
+    "far away (under 15% of picture height)": {
+      "helmet": {
+        "people_without": 20,
+        "caught": 9,
+        "missed_called_wearing": 3,
+        "missed_cant_tell": 5,
+        "missed_person_not_found": 3,
+        "people_wearing": 23,
+        "false_alarms_on_wearers": 2,
+        "false_alarms_other": 1,
+        "cant_tell": 8,
+        "judged_people": 39
+      },
+      "vest": {
+        "people_without": 14,
+        "caught": 8,
+        "missed_called_wearing": 1,
+        "missed_cant_tell": 3,
+        "missed_person_not_found": 2,
+        "people_wearing": 31,
+        "false_alarms_on_wearers": 3,
+        "false_alarms_other": 0,
+        "cant_tell": 5,
+        "judged_people": 40
+      }
+    },
+    "dark photo": {
+      "helmet": {
+        "people_without": 6,
+        "caught": 6,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 0,
+        "missed_person_not_found": 0,
+        "people_wearing": 0,
+        "false_alarms_on_wearers": 0,
+        "false_alarms_other": 0,
+        "cant_tell": 0,
+        "judged_people": 6
+      },
+      "vest": {
+        "people_without": 2,
+        "caught": 1,
+        "missed_called_wearing": 1,
+        "missed_cant_tell": 0,
+        "missed_person_not_found": 0,
+        "people_wearing": 4,
+        "false_alarms_on_wearers": 0,
+        "false_alarms_other": 0,
+        "cant_tell": 0,
+        "judged_people": 6
+      }
+    },
+    "partly hidden by another person": {
+      "helmet": {
+        "people_without": 2,
+        "caught": 2,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 0,
+        "missed_person_not_found": 0,
+        "people_wearing": 3,
+        "false_alarms_on_wearers": 1,
+        "false_alarms_other": 1,
+        "cant_tell": 1,
+        "judged_people": 4
+      },
+      "vest": {
+        "people_without": 2,
+        "caught": 2,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 0,
+        "missed_person_not_found": 0,
+        "people_wearing": 2,
+        "false_alarms_on_wearers": 1,
+        "false_alarms_other": 1,
+        "cant_tell": 0,
+        "judged_people": 4
+      }
+    },
+    "all photos made dark (25% light)": {
+      "helmet": {
+        "people_without": 61,
+        "caught": 44,
+        "missed_called_wearing": 3,
+        "missed_cant_tell": 10,
+        "missed_person_not_found": 4,
+        "people_wearing": 143,
+        "false_alarms_on_wearers": 8,
+        "false_alarms_other": 1,
+        "cant_tell": 12,
+        "judged_people": 198
+      },
+      "vest": {
+        "people_without": 49,
+        "caught": 38,
+        "missed_called_wearing": 2,
+        "missed_cant_tell": 5,
+        "missed_person_not_found": 4,
+        "people_wearing": 158,
+        "false_alarms_on_wearers": 7,
+        "false_alarms_other": 1,
+        "cant_tell": 11,
+        "judged_people": 201
+      }
+    },
+    "all photos blurred": {
+      "helmet": {
+        "people_without": 61,
+        "caught": 34,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 8,
+        "missed_person_not_found": 19,
+        "people_wearing": 143,
+        "false_alarms_on_wearers": 10,
+        "false_alarms_other": 1,
+        "cant_tell": 36,
+        "judged_people": 161
+      },
+      "vest": {
+        "people_without": 49,
+        "caught": 32,
+        "missed_called_wearing": 0,
+        "missed_cant_tell": 2,
+        "missed_person_not_found": 15,
+        "people_wearing": 158,
+        "false_alarms_on_wearers": 11,
+        "false_alarms_other": 0,
+        "cant_tell": 13,
+        "judged_people": 165
+      }
+    }
+  }
+}

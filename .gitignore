@@ -7,3 +7,9 @@ runs/
 *.pt
 *.zip
 models/ppe_*.onnx
+results/mistakes/*
+!results/mistakes/chosen.json
+!results/mistakes/03.jpg
+!results/mistakes/10.jpg
+!results/mistakes/18.jpg
+!results/mistakes/19.jpg

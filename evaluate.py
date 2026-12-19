@@ -1,6 +1,7 @@
 """Measure the model honestly. Every number is saved in the results folder.
 
 python evaluate.py compare      compare all trained models on the VALIDATION photos
+python evaluate.py parity       check that the ONNX file answers like the original model
 python evaluate.py thresholds   choose the lowest accepted scores on the VALIDATION photos
 python evaluate.py test         measure once on the unseen TEST photos
 python evaluate.py clips        compare alerts with the answer key of the synthetic clips
@@ -12,8 +13,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from detector import MODEL, NAMES, THRESHOLDS, Detector
-from monitor import CameraMonitor, camera_problem
+from detector import MODEL, NAMES, THRESHOLDS, Detector, letterbox
+from monitor import CameraMonitor, blur_faces, camera_problem
 from rules import MISSING, UNCLEAR, WEARING, Detection, Zone, judge_gear
 from tracker import overlap
 
@@ -136,6 +137,32 @@ def count_violations(rows):
     return out
 
 
+def parity(weights="runs/ppe_s960/weights/best.pt", photos=50):
+    """Compare the original PyTorch model with the ONNX file on the same prepared pictures."""
+    import torch
+    from ultralytics import YOLO
+    onnx = Detector({n: 0.25 for n in NAMES})
+    original = YOLO(weights).model.eval()
+    original.end2end = True
+    pairs, total, gaps = 0, 0, []
+    for n, (_, image, _) in enumerate(load_part("val")):
+        if n == photos:
+            break
+        canvas = letterbox(image, onnx.size)[0]
+        tensor = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+        with torch.no_grad():
+            rows_a = original(torch.from_numpy(tensor))[0][0].numpy()
+        rows_b = onnx.session.run(None, {onnx.input: tensor})[0][0]
+        a, b = ([r for r in rows.tolist() if r[4] >= 0.25] for rows in (rows_a, rows_b))
+        total += max(len(a), len(b))
+        for x in a:
+            same = [abs(x[4] - y[4]) for y in b if x[5] == y[5] and overlap(x[:4], y[:4]) > 0.95]
+            if same:
+                pairs += 1
+                gaps.append(min(same))
+    save("parity", {"photos": photos, "boxes": total, "same_boxes": pairs, "largest_score_difference": max(gaps)})
+
+
 def is_partly_hidden(box, others):
     area = (box[2] - box[0]) * (box[3] - box[1])
     for o in others:
@@ -190,10 +217,10 @@ def test():
         "violations": count_violations(everyone),
         "hard": {title: count_violations(rows) for title, rows in hard.items()},
     })
-    save_mistakes(mistakes)
+    save_mistakes(mistakes, {name: truth for name, _, truth in photos})
 
 
-def save_mistakes(mistakes):
+def save_mistakes(mistakes, truths):
     """Cut out every wrong answer, so that a human can look at it."""
     folder = RESULTS / "mistakes"
     folder.mkdir(exist_ok=True)
@@ -203,6 +230,7 @@ def save_mistakes(mistakes):
     for n, (name, image, (kind, truth, answer, person)) in enumerate(mistakes):
         x1, y1, x2, y2 = person.box
         pad = 0.25 * (y2 - y1)
+        blur_faces(image, judge_gear(truths[name]))
         crop = image[int(max(y1 - pad, 0)):int(y2 + pad), int(max(x1 - pad, 0)):int(x2 + pad)]
         crop = cv2.resize(crop, None, fx=320 / crop.shape[0], fy=320 / crop.shape[0])
         cv2.imwrite(str(folder / f"{n:02d}.jpg"), crop)
@@ -263,4 +291,4 @@ def save(name, data):
 
 
 if __name__ == "__main__":
-    {"compare": compare, "thresholds": choose_thresholds, "test": test, "clips": clips}[sys.argv[1]]()
+    {"compare": compare, "parity": parity, "thresholds": choose_thresholds, "test": test, "clips": clips}[sys.argv[1]]()

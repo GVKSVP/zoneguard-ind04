@@ -1,0 +1,51 @@
+{
+  "hardware": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "system": "Windows-11-10.0.26300-SP0",
+  "onnxruntime": "1.32.0",
+  "images": 100,
+  "note": "Laptop measurement used for a simulation. This is not the speed of a small edge device.",
+  "ppe": {
+    "loading": {
+      "median_ms": 4.262950009433553,
+      "p95_ms": 5.669445029343478
+    },
+    "detection": {
+      "median_ms": 24.95469999848865,
+      "p95_ms": 26.46191500243731
+    },
+    "rules": {
+      "median_ms": 0.05810000584460795,
+      "p95_ms": 0.12703497777692974
+    },
+    "drawing": {
+      "median_ms": 4.293250007322058,
+      "p95_ms": 18.37659500306472
+    },
+    "total": {
+      "median_ms": 33.55110000120476,
+      "p95_ms": 49.61885995871853
+    }
+  },
+  "ppe_n": {
+    "loading": {
+      "median_ms": 4.272150021279231,
+      "p95_ms": 5.3869050374487415
+    },
+    "detection": {
+      "median_ms": 8.460500015644357,
+      "p95_ms": 10.357624979224056
+    },
+    "rules": {
+      "median_ms": 0.05139998393133283,
+      "p95_ms": 0.09211500291712582
+    },
+    "drawing": {
+      "median_ms": 3.77520002075471,
+      "p95_ms": 19.324955021147616
+    },
+    "total": {
+      "median_ms": 16.839649993926287,
+      "p95_ms": 31.504514999687665
+    }
+  }
+}

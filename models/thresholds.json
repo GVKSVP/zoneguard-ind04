@@ -1,8 +1,8 @@
 {
-  "person": 0.425,
-  "helmet": 0.326,
-  "vest": 0.368,
-  "no_helmet": 0.112,
-  "no_vest": 0.126,
-  "forklift": 0.182
+  "person": 0.549,
+  "helmet": 0.392,
+  "vest": 0.446,
+  "no_helmet": 0.206,
+  "no_vest": 0.109,
+  "forklift": 0.47
 }

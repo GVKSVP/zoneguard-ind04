@@ -23,9 +23,9 @@ def hardware(gpu):
     return subprocess.run(command, capture_output=True, text=True, shell=True).stdout.strip()
 
 
-def measure(model, gpu, threads=0, images=100):
+def measure(model, gpu, images=100):
     files = sorted(Path("data/ppe/images/val").glob("*.jpg"))[:images]
-    detector = Detector(json.loads(THRESHOLDS.read_text()), model, gpu, threads)
+    detector = Detector(json.loads(THRESHOLDS.read_text()), model, gpu)
     first = cv2.imread(str(files[0]))
     for _ in range(20):  # warm up
         detector.detect(first)
@@ -51,12 +51,10 @@ if __name__ == "__main__":
     parser.add_argument("--gpu", action="store_true")
     args = parser.parse_args()
     if args.gpu:
-        ort.preload_dlls()  # finds the CUDA files that come with PyTorch
+        ort.preload_dlls(directory="")  # finds the CUDA files installed with onnxruntime-gpu
     output = {"hardware": hardware(args.gpu), "system": platform.platform(), "onnxruntime": ort.__version__,
               "images": 100, "note": "Laptop measurement used for a simulation. This is not the speed of a small edge device."}
-    for model in sorted(Path("models").glob("*.onnx")):
-        output[model.stem] = measure(model, args.gpu)
-        if not args.gpu:
-            output[model.stem + "_2_threads"] = measure(model, False, threads=2)
+    for name in ("ppe", "ppe_n"):  # the model in the app, and the small fast one
+        output[name] = measure(f"models/{name}.onnx", args.gpu)
     Path(f"results/latency_{'gpu' if args.gpu else 'cpu'}.json").write_text(json.dumps(output, indent=2))
     print(json.dumps(output, indent=2))

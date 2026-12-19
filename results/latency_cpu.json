@@ -1,0 +1,51 @@
+{
+  "hardware": "Intel(R) Core(TM) i7-14650HX",
+  "system": "Windows-11-10.0.26300-SP0",
+  "onnxruntime": "1.32.0",
+  "images": 100,
+  "note": "Laptop measurement used for a simulation. This is not the speed of a small edge device.",
+  "ppe": {
+    "loading": {
+      "median_ms": 7.71169998915866,
+      "p95_ms": 9.785649966215715
+    },
+    "detection": {
+      "median_ms": 116.77194997901097,
+      "p95_ms": 122.82920997822657
+    },
+    "rules": {
+      "median_ms": 0.06814999505877495,
+      "p95_ms": 0.15052998205646873
+    },
+    "drawing": {
+      "median_ms": 4.6266499848570675,
+      "p95_ms": 25.444475052063346
+    },
+    "total": {
+      "median_ms": 131.17249999777414,
+      "p95_ms": 151.33081500825938
+    }
+  },
+  "ppe_n": {
+    "loading": {
+      "median_ms": 5.122250004205853,
+      "p95_ms": 7.605234964285045
+    },
+    "detection": {
+      "median_ms": 23.776299989549443,
+      "p95_ms": 26.780915012932383
+    },
+    "rules": {
+      "median_ms": 0.06849999772384763,
+      "p95_ms": 0.11418499634601176
+    },
+    "drawing": {
+      "median_ms": 4.919850005535409,
+      "p95_ms": 29.897340014576912
+    },
+    "total": {
+      "median_ms": 33.51940002175979,
+      "p95_ms": 59.93996000033803
+    }
+  }
+}

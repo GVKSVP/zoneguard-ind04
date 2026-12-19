@@ -23,8 +23,8 @@ ICON = {3: "🛑", 2: "⚠️", 1: "🔶"}
 CLIP_FPS = 8
 SHIFT_START = pd.Timestamp("2026-12-19 14:05:00")  # pretend clock for the sample clips
 MAX_SIDE = 1280          # pixels; larger uploads are made smaller
-MAX_VIDEO_SECONDS = 15
-VIDEO_FPS = 4            # pictures per second that are checked in an uploaded video
+MAX_VIDEO_SECONDS = 10
+VIDEO_FPS = 3            # pictures per second that are checked in an uploaded video
 NOTE = "Prototype. It helps a supervisor and does not replace safety equipment, machine guards or trained staff."
 
 
@@ -366,6 +366,8 @@ def results_page():
         "False alarms": sum(h[k]["false_alarms_on_wearers"] + h[k]["false_alarms_other"] for k in h)}
         for title, h in test["hard"].items()]), hide_index=True, width="stretch")
 
+    st.caption("Dark and blurred versions were made from the same test photos.")
+
     mistakes = load_results("mistakes/chosen")
     if mistakes:
         st.subheader("Real mistakes")
@@ -404,15 +406,19 @@ def results_page():
 def edge_page():
     st.title("One small computer, many cameras")
     st.caption("A simulation. Move the sliders to see when the computer falls behind and starts to skip pictures.")
-    latency = load_results("latency_cpu")
-    measured = latency["ppe"]["total"]["median_ms"] if latency else 100.0
     left, right = st.columns(2)
-    cameras = left.slider("Cameras", 1, 32, 4)
-    fps = left.slider("Pictures per second from each camera", 1, 15, 5)
+    place = left.segmented_control("Computer", ["cpu", "gpu"], default="cpu", format_func={"cpu": "Laptop processor", "gpu": "Laptop graphics card"}.get) or "cpu"
+    model = right.segmented_control("Model", ["ppe", "ppe_n"], default="ppe", format_func={"ppe": "Accurate (used here)", "ppe_n": "Fast"}.get) or "ppe"
+    latency, choice = load_results(f"latency_{place}"), load_results("model_choice")
+    measured = latency[model]["total"]["median_ms"]
+    v = choice["ppe_s960" if model == "ppe" else "ppe_n"]["violations"]
+    st.caption(f"This model needs {measured:.0f} ms per picture on {latency['hardware']}. On the validation photos it caught "
+               f"{v['helmet']['caught']} of {v['helmet']['people_without']} people without a helmet and "
+               f"{v['vest']['caught']} of {v['vest']['people_without']} without a vest.")
+    cameras = left.slider("Cameras", 1, 64, 3)
+    fps = left.slider("Pictures per second from each camera", 1, 15, 2)
     slower = right.slider("How many times slower than this laptop is the edge device?", 1, 10, 1, help="Our assumption. Measure a real device before buying it.")
     mbps = right.slider("Video stream per camera (megabits per second, assumption)", 1, 8, 4)
-    if latency:
-        st.caption(f"Based on {measured:.0f} ms per picture, measured on {latency['hardware']} (laptop processor).")
     r = simulate_queue(cameras, fps, measured * slower)
     a, b, c = st.columns(3)
     a.metric("Pictures skipped", f"{r['dropped_percent']:.0f} %")

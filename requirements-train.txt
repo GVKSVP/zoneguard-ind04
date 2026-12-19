@@ -1,0 +1,8 @@
+# Only for training, measuring, tests and slides. First install PyTorch for your graphics card:
+# pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+ultralytics==8.4.249
+onnx==1.24.0
+onnxslim==0.1.101
+onnxruntime-gpu==1.32.0
+pytest==9.2.0
+python-pptx==1.0.2

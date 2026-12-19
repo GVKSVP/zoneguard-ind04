@@ -1,0 +1,202 @@
+{
+  "camera1_walkway": {
+    "zones": [
+      {
+        "name": "Walkway",
+        "points": [
+          [
+            0.44,
+            0.83
+          ],
+          [
+            0.6,
+            0.74
+          ],
+          [
+            0.99,
+            0.76
+          ],
+          [
+            0.99,
+            0.98
+          ],
+          [
+            0.42,
+            0.98
+          ]
+        ],
+        "needs": [
+          "helmet"
+        ],
+        "robot": false
+      }
+    ],
+    "true_events": [
+      {
+        "kind": "forklift",
+        "zone": null,
+        "person": "helmet_only",
+        "start": 9.875,
+        "end": 13.875
+      },
+      {
+        "kind": "helmet",
+        "zone": "Walkway",
+        "person": "nothing",
+        "start": 2.0,
+        "end": 13.875
+      }
+    ]
+  },
+  "camera2_assembly": {
+    "zones": [
+      {
+        "name": "Assembly",
+        "points": [
+          [
+            0.22,
+            0.62
+          ],
+          [
+            0.52,
+            0.62
+          ],
+          [
+            0.78,
+            0.97
+          ],
+          [
+            0.22,
+            0.97
+          ]
+        ],
+        "needs": [
+          "helmet",
+          "vest"
+        ],
+        "robot": false
+      }
+    ],
+    "true_events": [
+      {
+        "kind": "vest",
+        "zone": "Assembly",
+        "person": "helmet_only2",
+        "start": 5.5,
+        "end": 13.875
+      }
+    ]
+  },
+  "camera3_robot": {
+    "zones": [
+      {
+        "name": "Robot cell",
+        "points": [
+          [
+            0.43,
+            0.48
+          ],
+          [
+            0.53,
+            0.48
+          ],
+          [
+            0.69,
+            0.73
+          ],
+          [
+            0.62,
+            0.93
+          ],
+          [
+            0.44,
+            0.95
+          ]
+        ],
+        "needs": [
+          "helmet"
+        ],
+        "robot": true
+      },
+      {
+        "name": "Walkway",
+        "points": [
+          [
+            0.02,
+            0.64
+          ],
+          [
+            0.42,
+            0.64
+          ],
+          [
+            0.42,
+            0.97
+          ],
+          [
+            0.02,
+            0.97
+          ]
+        ],
+        "needs": [
+          "helmet"
+        ],
+        "robot": false
+      }
+    ],
+    "true_events": [
+      {
+        "kind": "robot",
+        "zone": "Robot cell",
+        "person": "full_yellow",
+        "start": 7.875,
+        "end": 12.125
+      }
+    ]
+  },
+  "camera4_aisle": {
+    "zones": [
+      {
+        "name": "Walkway",
+        "points": [
+          [
+            0.3,
+            0.97
+          ],
+          [
+            0.46,
+            0.62
+          ],
+          [
+            0.62,
+            0.62
+          ],
+          [
+            0.75,
+            0.97
+          ]
+        ],
+        "needs": [
+          "helmet"
+        ],
+        "robot": false
+      }
+    ],
+    "true_events": [
+      {
+        "kind": "forklift",
+        "zone": null,
+        "person": "full_coffee",
+        "start": 0.625,
+        "end": 13.875
+      },
+      {
+        "kind": "camera",
+        "zone": "whole camera",
+        "person": "",
+        "start": 9,
+        "end": 14
+      }
+    ]
+  }
+}

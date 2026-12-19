@@ -1,0 +1,83 @@
+{
+  "model": "ppe.onnx",
+  "events": 6,
+  "caught": 6,
+  "false_alerts": 0,
+  "repeated_alerts": 0,
+  "clips": {
+    "camera1_walkway": {
+      "events": [
+        {
+          "kind": "forklift",
+          "zone": null,
+          "person": "helmet_only",
+          "start": 9.875,
+          "end": 13.875,
+          "alerts": 1,
+          "seconds_until_alert": 0.25
+        },
+        {
+          "kind": "helmet",
+          "zone": "Walkway",
+          "person": "nothing",
+          "start": 2.0,
+          "end": 13.875,
+          "alerts": 1,
+          "seconds_until_alert": 0.5
+        }
+      ],
+      "false_alerts": []
+    },
+    "camera2_assembly": {
+      "events": [
+        {
+          "kind": "vest",
+          "zone": "Assembly",
+          "person": "helmet_only2",
+          "start": 5.5,
+          "end": 13.875,
+          "alerts": 1,
+          "seconds_until_alert": 0.5
+        }
+      ],
+      "false_alerts": []
+    },
+    "camera3_robot": {
+      "events": [
+        {
+          "kind": "robot",
+          "zone": "Robot cell",
+          "person": "full_yellow",
+          "start": 7.875,
+          "end": 12.125,
+          "alerts": 1,
+          "seconds_until_alert": 0.5
+        }
+      ],
+      "false_alerts": []
+    },
+    "camera4_aisle": {
+      "events": [
+        {
+          "kind": "forklift",
+          "zone": null,
+          "person": "full_coffee",
+          "start": 0.625,
+          "end": 13.875,
+          "alerts": 1,
+          "seconds_until_alert": 0.375
+        },
+        {
+          "kind": "camera",
+          "zone": "whole camera",
+          "person": "",
+          "start": 9,
+          "end": 14,
+          "alerts": 1,
+          "seconds_until_alert": 0.5
+        }
+      ],
+      "false_alerts": []
+    }
+  }
+}

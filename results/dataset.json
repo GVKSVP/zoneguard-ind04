@@ -1,0 +1,35 @@
+{
+  "images": {
+    "train": 700,
+    "test": 100,
+    "val": 200
+  },
+  "boxes": {
+    "train": {
+      "person": 1734,
+      "helmet": 1130,
+      "vest": 1308,
+      "no_helmet": 560,
+      "no_vest": 379,
+      "forklift": 247
+    },
+    "test": {
+      "person": 228,
+      "helmet": 152,
+      "vest": 168,
+      "no_helmet": 74,
+      "no_vest": 58,
+      "forklift": 28
+    },
+    "val": {
+      "person": 481,
+      "helmet": 294,
+      "vest": 340,
+      "no_helmet": 179,
+      "no_vest": 130,
+      "forklift": 73
+    }
+  },
+  "lookalike_groups": 5,
+  "moved_from_train_to_val": 0
+}

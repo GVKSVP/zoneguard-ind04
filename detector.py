@@ -38,6 +38,7 @@ class Detector:
     def __init__(self, thresholds, model=MODEL, gpu=False, threads=0):
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads  # 0 = let the computer choose
+        options.enable_cpu_mem_arena = False  # uses less memory, which matters on a free server
         provider = "CUDAExecutionProvider" if gpu else "CPUExecutionProvider"
         self.session = ort.InferenceSession(str(model), options, providers=[provider])
         if self.session.get_providers()[0] != provider:

@@ -1,0 +1,153 @@
+{
+  "model": "ppe.onnx",
+  "ppe_n": {
+    "thresholds": {
+      "person": 0.34,
+      "helmet": 0.295,
+      "vest": 0.238,
+      "no_helmet": 0.082,
+      "no_vest": 0.029,
+      "forklift": 0.264
+    },
+    "per_class": {
+      "person": {
+        "precision": 0.9661399548532731,
+        "recall": 0.8898128898128899,
+        "ap50": 0.9381486339765988,
+        "boxes": 481
+      },
+      "helmet": {
+        "precision": 0.9333333333333333,
+        "recall": 0.8095238095238095,
+        "ap50": 0.8635190616069538,
+        "boxes": 294
+      },
+      "vest": {
+        "precision": 0.9545454545454546,
+        "recall": 0.9264705882352942,
+        "ap50": 0.9478077014648127,
+        "boxes": 340
+      },
+      "no_helmet": {
+        "precision": 0.6237623762376238,
+        "recall": 0.7039106145251397,
+        "ap50": 0.6959255879184749,
+        "boxes": 179
+      },
+      "no_vest": {
+        "precision": 0.592814371257485,
+        "recall": 0.7615384615384615,
+        "ap50": 0.7298236516597532,
+        "boxes": 130
+      },
+      "forklift": {
+        "precision": 0.9047619047619048,
+        "recall": 0.7808219178082192,
+        "ap50": 0.7783124556521367,
+        "boxes": 73
+      }
+    },
+    "violations": {
+      "helmet": {
+        "people_without": 160,
+        "caught": 116,
+        "missed_called_wearing": 6,
+        "missed_cant_tell": 25,
+        "missed_person_not_found": 13,
+        "people_wearing": 275,
+        "false_alarms_on_wearers": 4,
+        "false_alarms_other": 8,
+        "cant_tell": 48,
+        "judged_people": 409
+      },
+      "vest": {
+        "people_without": 112,
+        "caught": 80,
+        "missed_called_wearing": 8,
+        "missed_cant_tell": 13,
+        "missed_person_not_found": 11,
+        "people_wearing": 325,
+        "false_alarms_on_wearers": 2,
+        "false_alarms_other": 3,
+        "cant_tell": 19,
+        "judged_people": 414
+      }
+    },
+    "map50": 0.8255895153797884
+  },
+  "ppe_s": {
+    "thresholds": {
+      "person": 0.425,
+      "helmet": 0.326,
+      "vest": 0.368,
+      "no_helmet": 0.112,
+      "no_vest": 0.126,
+      "forklift": 0.182
+    },
+    "per_class": {
+      "person": {
+        "precision": 0.9801324503311258,
+        "recall": 0.9230769230769231,
+        "ap50": 0.9611424176354251,
+        "boxes": 481
+      },
+      "helmet": {
+        "precision": 0.9283154121863799,
+        "recall": 0.8809523809523809,
+        "ap50": 0.8948219239453321,
+        "boxes": 294
+      },
+      "vest": {
+        "precision": 0.9548192771084337,
+        "recall": 0.9323529411764706,
+        "ap50": 0.9624759864881097,
+        "boxes": 340
+      },
+      "no_helmet": {
+        "precision": 0.6820512820512821,
+        "recall": 0.7430167597765364,
+        "ap50": 0.7342795414883158,
+        "boxes": 179
+      },
+      "no_vest": {
+        "precision": 0.7874015748031497,
+        "recall": 0.7692307692307693,
+        "ap50": 0.764805884787385,
+        "boxes": 130
+      },
+      "forklift": {
+        "precision": 0.9242424242424242,
+        "recall": 0.8356164383561644,
+        "ap50": 0.8455853922763893,
+        "boxes": 73
+      }
+    },
+    "violations": {
+      "helmet": {
+        "people_without": 160,
+        "caught": 128,
+        "missed_called_wearing": 11,
+        "missed_cant_tell": 13,
+        "missed_person_not_found": 8,
+        "people_wearing": 275,
+        "false_alarms_on_wearers": 8,
+        "false_alarms_other": 10,
+        "cant_tell": 20,
+        "judged_people": 420
+      },
+      "vest": {
+        "people_without": 112,
+        "caught": 91,
+        "missed_called_wearing": 7,
+        "missed_cant_tell": 6,
+        "missed_person_not_found": 8,
+        "people_wearing": 325,
+        "false_alarms_on_wearers": 3,
+        "false_alarms_other": 4,
+        "cant_tell": 13,
+        "judged_people": 424
+      }
+    },
+    "map50": 0.8605185244368262
+  }
+}

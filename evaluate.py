@@ -1,5 +1,6 @@
 """Measure the model honestly. Every number is saved in the results folder.
 
+python evaluate.py compare      compare all trained models on the VALIDATION photos
 python evaluate.py thresholds   choose the lowest accepted scores on the VALIDATION photos
 python evaluate.py test         measure once on the unseen TEST photos
 python evaluate.py clips        compare alerts with the answer key of the synthetic clips
@@ -65,8 +66,9 @@ def average_precision(rows, total):
     return float(np.sum(np.diff(np.concatenate([[0], recall])) * precision))
 
 
-def choose_thresholds():
-    detector = Detector({n: 0.01 for n in NAMES})
+def tune(model):
+    """Choose thresholds for one model on the validation photos. Returns (thresholds, results)."""
+    detector = Detector({n: 0.01 for n in NAMES}, model)
     samples = [(detector.detect(image)[0], truth) for _, image, truth in load_part("val")]
     chosen, report = {}, {}
     for label in NAMES:
@@ -79,9 +81,20 @@ def choose_thresholds():
         chosen[label] = round(float(rows[best, 0]), 3)
         report[label] = {"precision": float(precision[best]), "recall": float(recall[best]),
                          "ap50": average_precision(rows, total), "boxes": total}
+    rows = [row for found, truth in samples
+            for row in compare_people([d for d in found if d.score >= chosen[d.label]], truth)]
+    return chosen, {"thresholds": chosen, "per_class": report, "violations": count_violations(rows),
+                    "map50": float(np.mean([r["ap50"] for r in report.values()]))}
+
+
+def choose_thresholds():
+    chosen, results = tune(MODEL)
     THRESHOLDS.write_text(json.dumps(chosen, indent=2))
-    save("validation", {"thresholds": chosen, "per_class": report,
-                        "map50": float(np.mean([r["ap50"] for r in report.values()]))})
+    save("validation", results)
+
+
+def compare():
+    save("model_choice", {m.stem: tune(m)[1] for m in sorted(MODEL.parent.glob("ppe_*.onnx"))})
 
 
 def compare_people(found, truth):
@@ -250,4 +263,4 @@ def save(name, data):
 
 
 if __name__ == "__main__":
-    {"thresholds": choose_thresholds, "test": test, "clips": clips}[sys.argv[1]]()
+    {"compare": compare, "thresholds": choose_thresholds, "test": test, "clips": clips}[sys.argv[1]]()

@@ -16,9 +16,10 @@ UNKNOWN_ZONE = "can't tell"
 MIN_PERSON_HEIGHT = 40   # pixels; a smaller person cannot be judged fairly
 HEAD_PART = 0.35         # a worn helmet has its centre in the top 35% of the person
 BODY_PART = (0.10, 0.75) # a worn vest has its centre between these heights of the person
+LOOK_AHEAD = 2.0         # seconds: warn when a person will reach the robot zone this soon
 FORKLIFT_GAP = 0.5       # "too close" = feet within half a body height of the forklift
 
-SEVERITY = {"robot": 3, "forklift": 2, "helmet": 2, "vest": 1, "camera": 1}
+SEVERITY = {"robot": 3, "approach": 2, "forklift": 2, "helmet": 2, "vest": 1, "camera": 1}
 SEVERITY_NAME = {3: "CRITICAL", 2: "HIGH", 1: "MEDIUM"}
 
 
@@ -143,6 +144,24 @@ def zone_of(person, people, zones, picture_size):
     found = [z for z in zones if inside(foot, z.points)]
     found.sort(key=lambda z: not z.robot)
     return found[0].name if found else None
+
+
+def heading_into(path, zones):
+    """Name of the robot zone that this person will enter soon if they keep walking like now, or None.
+
+    path: the last feet positions [(second, x, y), ...], with x and y as fractions of the picture.
+    """
+    if len(path) < 3 or path[-1][0] - path[0][0] < 0.5:
+        return None  # seen too briefly to know the direction
+    (t1, x1, y1), (t2, x2, y2) = path[0], path[-1]
+    speed_x, speed_y = (x2 - x1) / (t2 - t1), (y2 - y1) / (t2 - t1)
+    for step in range(1, 9):
+        ahead = LOOK_AHEAD * step / 8
+        point = x2 + speed_x * ahead, y2 + speed_y * ahead
+        for zone in zones:
+            if zone.robot and inside(point, zone.points):
+                return zone.name
+    return None
 
 
 def near_forklift(person, forklifts):

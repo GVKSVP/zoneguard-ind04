@@ -1,0 +1,34 @@
+.block-container { padding-top: 4.2rem; padding-bottom: 1.5rem; }
+h1 { padding: 0 0 .2rem !important; }
+@media (min-width: 900px) { .block-container { padding-left: 1.5rem; padding-right: 1.5rem; } }
+
+/* a message with a safety sign */
+.notice { display: flex; gap: 14px; align-items: center; padding: 12px 14px; background: #0f151b; border: 1px solid #2a333a; color: #eef3f6; }
+.notice img { width: 52px; height: 52px; flex: none; }
+.notice b { font-size: 21px; font-weight: 700; line-height: 1.2; }
+.notice p { margin: 0; font-size: 16px; color: #9db0bc; }
+.notice.level1, .notice.level2 { background: #ffc21e; border-color: #ffc21e; color: #05080b; }
+.notice.level1 p, .notice.level2 p { color: #05080b; }
+.notice.level3 { background: #ff3b47; border-color: #ff3b47; color: #fff; }
+.notice.level3 p { color: #fff; }
+.notice.level3 img { border: 2px solid #fff; border-radius: 50%; }
+
+/* plain tables */
+.scroll { overflow-x: auto; }
+table.plain { width: 100%; border-collapse: collapse; background: #0f151b; font-size: 16px; color: #eef3f6; }
+table.plain th { text-align: left; font-weight: 600; font-size: 14px; background: #141b22; color: #cfdae1; padding: 5px 10px; border: 1px solid #2a333a; }
+table.plain td { padding: 8px 10px; border: 1px solid #222a31; vertical-align: top; }
+table.plain td.level2 { background: #ffc21e; color: #05080b; font-weight: 600; }
+
+/* one square per person, on the Test results page */
+.people { display: flex; flex-wrap: wrap; gap: 4px; max-width: 560px; }
+.people i, .key i { display: inline-block; width: 20px; height: 20px; border: 2px solid #52606a; }
+.people .caught, .key .caught { background: #dfe7ec; border-color: #dfe7ec; }
+.people .unsure, .key .unsure { background: repeating-linear-gradient(135deg, #dfe7ec 0 2px, transparent 2px 6px); }
+.people .missed, .key .missed { background: #ff3b47; border-color: #ff3b47; }
+.key { margin: 12px 0 0; font-size: 16px; color: #eef3f6; }
+.key i { width: 14px; height: 14px; margin: 0 6px 0 16px; vertical-align: -2px; }
+.key i:first-child { margin-left: 0; }
+
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p,
+[data-testid="stImageCaption"], [data-testid="stImageCaption"] p { color: #9db0bc !important; opacity: 1 !important; }

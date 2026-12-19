@@ -1,7 +1,7 @@
 {
   "model": "ppe.onnx",
-  "events": 6,
-  "caught": 6,
+  "events": 7,
+  "caught": 7,
   "false_alerts": 0,
   "repeated_alerts": 0,
   "clips": {
@@ -14,7 +14,7 @@
           "start": 9.875,
           "end": 13.875,
           "alerts": 1,
-          "seconds_until_alert": 0.25
+          "seconds_until_alert": 0.5
         },
         {
           "kind": "helmet",
@@ -37,13 +37,22 @@
           "start": 5.5,
           "end": 13.875,
           "alerts": 1,
-          "seconds_until_alert": 0.625
+          "seconds_until_alert": 0.375
         }
       ],
       "false_alerts": []
     },
     "camera3_robot": {
       "events": [
+        {
+          "kind": "approach",
+          "zone": null,
+          "person": "full_yellow",
+          "start": 5.875,
+          "end": 7.875,
+          "alerts": 1,
+          "seconds_until_alert": 0.375
+        },
         {
           "kind": "robot",
           "zone": "Robot cell",
@@ -65,7 +74,7 @@
           "start": 0.625,
           "end": 13.875,
           "alerts": 1,
-          "seconds_until_alert": 0.125
+          "seconds_until_alert": 0.0
         },
         {
           "kind": "camera",

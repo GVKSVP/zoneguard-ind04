@@ -1,5 +1,6 @@
 {
   "camera1_walkway": {
+    "horizon": 0.16,
     "zones": [
       {
         "name": "Walkway",
@@ -49,6 +50,7 @@
     ]
   },
   "camera2_assembly": {
+    "horizon": 0.33,
     "zones": [
       {
         "name": "Assembly",
@@ -88,6 +90,7 @@
     ]
   },
   "camera3_robot": {
+    "horizon": 0.16,
     "zones": [
       {
         "name": "Robot cell",
@@ -146,6 +149,13 @@
     ],
     "true_events": [
       {
+        "kind": "approach",
+        "zone": null,
+        "person": "full_yellow",
+        "start": 5.875,
+        "end": 7.875
+      },
+      {
         "kind": "robot",
         "zone": "Robot cell",
         "person": "full_yellow",
@@ -155,6 +165,7 @@
     ]
   },
   "camera4_aisle": {
+    "horizon": 0.35,
     "zones": [
       {
         "name": "Walkway",

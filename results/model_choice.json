@@ -150,6 +150,81 @@
     },
     "map50": 0.8605185244368262
   },
+  "ppe_s1280": {
+    "thresholds": {
+      "person": 0.237,
+      "helmet": 0.446,
+      "vest": 0.335,
+      "no_helmet": 0.192,
+      "no_vest": 0.054,
+      "forklift": 0.194
+    },
+    "per_class": {
+      "person": {
+        "precision": 0.9682875264270613,
+        "recall": 0.9521829521829522,
+        "ap50": 0.9665116865826415,
+        "boxes": 481
+      },
+      "helmet": {
+        "precision": 0.9558823529411765,
+        "recall": 0.8843537414965986,
+        "ap50": 0.9186712827250592,
+        "boxes": 294
+      },
+      "vest": {
+        "precision": 0.9611940298507463,
+        "recall": 0.9470588235294117,
+        "ap50": 0.964467026673705,
+        "boxes": 340
+      },
+      "no_helmet": {
+        "precision": 0.815028901734104,
+        "recall": 0.7877094972067039,
+        "ap50": 0.8093525043931589,
+        "boxes": 179
+      },
+      "no_vest": {
+        "precision": 0.7342657342657343,
+        "recall": 0.8076923076923077,
+        "ap50": 0.8041665814323989,
+        "boxes": 130
+      },
+      "forklift": {
+        "precision": 0.8356164383561644,
+        "recall": 0.8356164383561644,
+        "ap50": 0.8027655843463596,
+        "boxes": 73
+      }
+    },
+    "violations": {
+      "helmet": {
+        "people_without": 160,
+        "caught": 138,
+        "missed_called_wearing": 9,
+        "missed_cant_tell": 11,
+        "missed_person_not_found": 2,
+        "people_wearing": 275,
+        "false_alarms_on_wearers": 6,
+        "false_alarms_other": 8,
+        "cant_tell": 22,
+        "judged_people": 432
+      },
+      "vest": {
+        "people_without": 112,
+        "caught": 97,
+        "missed_called_wearing": 5,
+        "missed_cant_tell": 8,
+        "missed_person_not_found": 2,
+        "people_wearing": 325,
+        "false_alarms_on_wearers": 3,
+        "false_alarms_other": 5,
+        "cant_tell": 13,
+        "judged_people": 434
+      }
+    },
+    "map50": 0.8776557776922206
+  },
   "ppe_s960": {
     "thresholds": {
       "person": 0.549,

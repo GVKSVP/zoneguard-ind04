@@ -14,7 +14,6 @@ from pptx.dml.color import RGBColor
 from pptx.enum.dml import MSO_LINE
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from edge import data_per_day, most_cameras
@@ -28,10 +27,11 @@ OUT = Path("docs/ZoneGuard_IND04.pptx")
 SHOTS = Path("docs/screenshots")
 PENDING = "pending"
 
-BACK, PANEL, LINE = "0E191E", "1B2B32", "48616B"
-WHITE, GREY = "F2F6F7", "B4C5CB"
-AMBER, GREEN, RED = "F6B93B", "5BD197", "FF8080"
-DARK = "0E191E"  # text on a bright shape
+BACK, PANEL, LINE = "05080B", "0F151B", "33404A"  # dark like the app; strong colours only where they mean something
+INK, GREY = "EEF3F6", "9DB0BC"  # INK = normal (light) text on the dark slide; GREY = dimmer text
+ONLIGHT = "05080B"             # dark text, only on a bright yellow/green shape
+YELLOW, GREEN, RED = "F2B700", "35C98A", "FF3B47"
+WHITE = "FFFFFF"  # text on a red shape
 
 
 # ---------- numbers ----------
@@ -107,7 +107,7 @@ def write(frame, lines, size, color, bold, align):
         run.font.size, run.font.bold, run.font.color.rgb = Pt(s), b, colour(c)
 
 
-def text(slide, x, y, w, h, lines, size=18, color=WHITE, bold=False, align=PP_ALIGN.LEFT, middle=False):
+def text(slide, x, y, w, h, lines, size=18, color=INK, bold=False, align=PP_ALIGN.LEFT, middle=False):
     frame = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h)).text_frame
     frame.word_wrap = True
     frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
@@ -115,12 +115,10 @@ def text(slide, x, y, w, h, lines, size=18, color=WHITE, bold=False, align=PP_AL
     write(frame, lines, size, color, bold, align)
 
 
-def box(slide, x, y, w, h, lines="", fill=PANEL, size=18, color=WHITE, bold=True,
-        shape=MSO_SHAPE.ROUNDED_RECTANGLE, outline=None, align=PP_ALIGN.CENTER):
+def box(slide, x, y, w, h, lines="", fill=PANEL, size=18, color=INK, bold=True,
+        shape=MSO_SHAPE.RECTANGLE, outline=None, align=PP_ALIGN.CENTER):
     item = slide.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
     item.shadow.inherit = False
-    if shape == MSO_SHAPE.ROUNDED_RECTANGLE:
-        item.adjustments[0] = min(0.1 / min(w, h), 0.5)
     if shape == MSO_SHAPE.PENTAGON:
         item.adjustments[0] = 0.2
     if fill:
@@ -144,8 +142,8 @@ def box(slide, x, y, w, h, lines="", fill=PANEL, size=18, color=WHITE, bold=True
 def picture(slide, path, x, y, w, h, description, fill_frame=False):
     """Show a real picture, or a plainly marked empty frame when the file does not exist yet."""
     if not Path(path).exists():
-        frame = box(slide, x, y, w, h, [("SCREENSHOT PENDING", 20, AMBER, True), (Path(path).as_posix(), 14, GREY, False)],
-                    outline=AMBER)
+        frame = box(slide, x, y, w, h, [("SCREENSHOT PENDING", 20, INK, True), (Path(path).as_posix(), 14, GREY, False)],
+                    outline=YELLOW)
         frame.line.dash_style = MSO_LINE.DASH
         return
     with Image.open(path) as image:
@@ -179,7 +177,7 @@ def table(slide, x, y, widths, row_height, rows, colours=None, size=16):
             cell.fill.fore_color.rgb = colour(LINE if r == 0 else PANEL)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             cell.margin_top = cell.margin_bottom = Inches(0.03)
-            color = WHITE if r == 0 or not colours else colours[c]
+            color = INK if r == 0 or not colours else colours[c]
             write(cell.text_frame, str(value), 14 if r == 0 else size, color, r == 0 or c > 0,
                   PP_ALIGN.LEFT if c == 0 else PP_ALIGN.CENTER)
             cell.text_frame.paragraphs[0].space_after = Pt(0)
@@ -191,9 +189,6 @@ def new_deck():
     master = deck.slide_master
     master.background.fill.solid()
     master.background.fill.fore_color.rgb = colour(BACK)
-    # Light text is the default, so text that is added later in PowerPoint is readable too.
-    for name, value in {"bg1": "dk1", "tx1": "lt1", "bg2": "dk2", "tx2": "lt2"}.items():
-        master._element.find(qn("p:clrMap")).set(name, value)
     title = deck.slide_layouts[5].placeholders[0]
     title.left, title.top, title.width, title.height = Inches(0.6), Inches(0.75), Inches(12.1), Inches(0.8)
     return deck
@@ -204,8 +199,8 @@ def new_slide(deck, number, label, headline, notes):
     title = slide.shapes.title.text_frame
     title.word_wrap, title.vertical_anchor = True, MSO_ANCHOR.TOP
     title.margin_left = title.margin_right = title.margin_top = title.margin_bottom = 0
-    write(title, headline, 34, WHITE, True, PP_ALIGN.LEFT)
-    text(slide, 0.6, 0.38, 8, 0.32, f"{number}  {label}", 16, AMBER, True)
+    write(title, headline, 34, INK, True, PP_ALIGN.LEFT)
+    text(slide, 0.6, 0.38, 8, 0.32, f"{number}  {label}", 16, INK, True)
     slide.notes_slide.notes_text_frame.text = notes
     return slide
 
@@ -232,15 +227,15 @@ def slide_1(deck):
             "Warehouse test scene: one worker carries a helmet in the hand, another wears helmet and vest", True)
     # These marks explain the problem. They are drawn by us and are not model output.
     box(slide, 6.72, 4.2, 1.28, 1.0, fill=None, outline=RED, shape=MSO_SHAPE.OVAL)
-    box(slide, 6.85, 5.3, 1.9, 0.45, "In the hand", RED, 16, DARK)
-    box(slide, 10.5, 1.75, 1.9, 0.45, "On the head", GREEN, 16, DARK)
+    box(slide, 6.85, 5.3, 1.9, 0.45, "In the hand", RED, 16, WHITE)
+    box(slide, 10.5, 1.75, 1.9, 0.45, "On the head", GREEN, 16, ONLIGHT)
 
-    text(slide, 0.6, 2.2, 2.2, 0.9, "1,090", 54, AMBER, True, middle=True)
-    text(slide, 2.85, 2.2, 3.3, 0.9, ["deaths reported by India's", "registered factories in 2023*"], 18, WHITE, middle=True)
+    text(slide, 0.6, 2.2, 2.2, 0.9, "1,090", 54, INK, True, middle=True)
+    text(slide, 2.85, 2.2, 3.3, 0.9, ["deaths reported by India's", "registered factories in 2023*"], 18, INK, middle=True)
     text(slide, 0.6, 3.3, 5.5, 0.8, ["Nobody can watch every camera all shift long.", "Counting helmets does not show who is safe."], 18, GREY)
-    box(slide, 0.6, 4.3, 5.5, 1.05, [("IND04", 24, AMBER, True),
-        ("Edge-Computed Computer Vision for Real-Time PPE Compliance", 14, WHITE, False)], align=PP_ALIGN.LEFT)
-    box(slide, 0.6, 5.5, 5.5, 1.15, [(TEAM, 24, WHITE, True), (MEMBERS, 18, GREY, False)],
+    box(slide, 0.6, 4.3, 5.5, 1.05, [("IND04", 24, INK, True),
+        ("Edge-Computed Computer Vision for Real-Time PPE Compliance", 14, INK, False)], align=PP_ALIGN.LEFT)
+    box(slide, 0.6, 5.5, 5.5, 1.15, [(TEAM, 24, INK, True), (MEMBERS, 18, GREY, False)],
         fill=None, outline=LINE, align=PP_ALIGN.LEFT)
     text(slide, 0.6, 6.75, 5.8, 0.6, [
         "*All causes; some states sent no data. Source: DGFASLI, Reference Note 2024, Table 8(c).",
@@ -252,36 +247,37 @@ def slide_2(deck):
         "ZoneGuard links each helmet and vest to the right person. "
         "It answers wearing, missing, or can't tell, so it does not guess when a head is hidden. "
         "Each zone has its own rule, and the robot zone is only closed while the robot runs. "
-        "One problem gives one steady alert, and a blind camera is an alert too. "
+        "If somebody walks towards a running robot, we warn before that person is inside. "
+        "A blind camera is an alert too. "
         "It is a prototype that helps a supervisor, and it does not replace safety equipment, machine guards or trained staff.")
     picture(slide, SHOTS / "photo_check.png", 0.6, 1.75, 6.9, 3.55, "ZoneGuard checks a photo and explains its answer")
     answers = [("✓", "Wearing", "gear is on this person", GREEN), ("✕", "Missing", "gear is not worn", RED),
-               ("?", "Can't tell", "a human should look", AMBER)]
+               ("?", "Can't tell", "a human should look", YELLOW)]
     for i, (sign, word, meaning, color) in enumerate(answers):
         y = 1.75 + i * 1.22
         box(slide, 7.9, y, 4.8, 1.1)
-        box(slide, 8.1, y + 0.2, 0.7, 0.7, sign, color, 24, DARK, shape=MSO_SHAPE.OVAL)
-        text(slide, 9.05, y + 0.14, 3.5, 0.85, [(word, 24, color, True), (meaning, 16, GREY, False)], middle=True)
-    rules = [("Rules per zone", "helmet, vest, or both"), ("Robot zone", "closed while the robot runs"),
-             ("One alert per event", "no flicker, no flood"), ("Blind camera", "is an alert, not “all safe”")]
+        box(slide, 8.1, y + 0.2, 0.7, 0.7, sign, color, 24, ONLIGHT if color in (YELLOW, GREEN) else WHITE, shape=MSO_SHAPE.OVAL)
+        text(slide, 9.05, y + 0.14, 3.5, 0.85, [(word, 24, INK, True), (meaning, 16, GREY, False)], middle=True)
+    rules = [("Rules per zone", "helmet, vest, or both"), ("Early warning", "before someone enters a running robot zone"),
+             ("Gate check", "a webcam checks your gear"), ("Blind camera", "is an alert, not “all safe”")]
     for i, (word, meaning) in enumerate(rules):
-        text(slide, 0.6 + i * 3.1, 5.6, 2.8, 0.95, [(word, 20, WHITE, True), (meaning, 16, GREY, False)])
-    text(slide, 0.6, 6.75, 12.1, 0.35, "Prototype: it helps a supervisor. It does not replace safety equipment, machine guards or trained staff.", 16, AMBER)
+        text(slide, 0.6 + i * 3.1, 5.6, 2.8, 0.95, [(word, 20, INK, True), (meaning, 16, GREY, False)])
+    text(slide, 0.6, 6.75, 12.1, 0.35, "Prototype: it helps a supervisor. It does not replace safety equipment, machine guards or trained staff.", 16, INK)
 
 
 def slide_3(deck):
     slide = new_slide(deck, 3, "Target Users", "Made for the supervisor who has to act",
         "Our main user is the shift supervisor. They need to know who, where and what, in one line. "
-        "The safety manager uses the alert history to see which zones need attention. "
+        "The safety manager gets a shift report that says what to fix first. "
         "The IT team likes that the detection runs on a local machine. "
         "Workers matter too: we do not recognise faces, and the app can blur the face area.")
     picture(slide, SHOTS / "control_room.png", 0.6, 1.75, 7.1, 4.9, "The ZoneGuard control room with camera pictures and alerts")
-    box(slide, 8.0, 1.75, 4.73, 1.7, [("Shift supervisor", 24, DARK, True), ("“Who, where, what is wrong?”", 18, DARK, False),
-        ("Gets one clear alert and acts", 18, DARK, False)], AMBER, align=PP_ALIGN.LEFT)
-    others = [("Safety manager", "Sees which zones need attention"), ("Plant IT", "Detection stays on a local machine"),
+    box(slide, 8.0, 1.75, 4.73, 1.7, [("Shift supervisor", 24, ONLIGHT, True), ("“Who, where, what is wrong?”", 18, ONLIGHT, False),
+        ("Gets one clear alert and acts", 18, ONLIGHT, False)], YELLOW, align=PP_ALIGN.LEFT)
+    others = [("Safety manager", "Gets a shift report: what to fix first"), ("Plant IT", "Detection stays on a local machine"),
               ("Workers", "No face recognition")]
     for i, (who, gain) in enumerate(others):
-        box(slide, 8.0, 3.6 + i * 1.04, 4.73, 0.94, [(who, 20, WHITE, True), (gain, 16, GREY, False)], align=PP_ALIGN.LEFT)
+        box(slide, 8.0, 3.6 + i * 1.04, 4.73, 0.94, [(who, 20, INK, True), (gain, 16, GREY, False)], align=PP_ALIGN.LEFT)
     source(slide, "User needs are our own assumptions. We have not interviewed users yet.")
 
 
@@ -298,25 +294,25 @@ def slide_4(deck):
     steps = [("Camera", "picture"), ("Detect", "YOLO + ONNX"), ("Link gear", "to a person"), ("Zone rules", "plain code"),
              ("Steady alert", "one per event")]
     for i, (word, detail) in enumerate(steps):
-        box(slide, 0.8 + i * 1.99, 2.2, 1.91, 1.35, [(word, 20, WHITE, True), (detail, 14, GREY, False)],
-            shape=MSO_SHAPE.PENTAGON if i < 4 else MSO_SHAPE.ROUNDED_RECTANGLE, align=PP_ALIGN.LEFT)
-    box(slide, 10.98, 2.65, 0.42, 0.45, fill=AMBER, shape=MSO_SHAPE.RIGHT_ARROW)
-    box(slide, 11.48, 2.2, 1.25, 1.35, "Text alert only", AMBER, 18, DARK)
+        box(slide, 0.8 + i * 1.99, 2.2, 1.91, 1.35, [(word, 20, INK, True), (detail, 14, GREY, False)],
+            shape=MSO_SHAPE.PENTAGON if i < 4 else MSO_SHAPE.RECTANGLE, align=PP_ALIGN.LEFT)
+    box(slide, 10.98, 2.65, 0.42, 0.45, fill=YELLOW, shape=MSO_SHAPE.RIGHT_ARROW)
+    box(slide, 11.48, 2.2, 1.25, 1.35, "Text alert only", YELLOW, 18, ONLIGHT)
 
-    text(slide, 0.6, 3.95, 7.4, 0.35, f"People without gear, on {show(photos)} unseen test photos", 18, WHITE, True)
+    text(slide, 0.6, 3.95, 7.4, 0.35, f"People without gear, on {show(photos)} unseen test photos", 18, INK, True)
     rows = [["", "Total", "Caught", "Not noticed", "Can't tell", "False alarms"]]
     rows += [[name] + [show(v) for v in violation_row(gear)] for name, gear in (("No helmet", "helmet"), ("No vest", "vest"))]
-    table(slide, 0.6, 4.4, [1.5, 1.15, 1.15, 1.15, 1.15, 1.4], 0.62, rows, [WHITE, WHITE, GREEN, RED, AMBER, RED], 18)
+    table(slide, 0.6, 4.4, [1.5, 1.15, 1.15, 1.15, 1.15, 1.4], 0.62, rows, [INK, INK, GREEN, RED, INK, RED], 18)
 
     events, caught = read("clips", "events"), read("clips", "caught")
     missed = None if None in (events, caught) else events - caught
     box(slide, 8.4, 3.95, 4.33, 1.0, [
         (f"Clips: {show(caught)} of {show(events)} events caught", 18, GREEN, True),
         (f"{show(missed)} missed, {show(read('clips', 'false_alerts'))} false, {show(read('clips', 'repeated_alerts'))} repeated",
-         16, WHITE, False)], align=PP_ALIGN.LEFT)
+         16, INK, False)], align=PP_ALIGN.LEFT)
     (cpu, cpu_95), (gpu, gpu_95) = speed("cpu"), speed("gpu")
     box(slide, 8.4, 5.1, 4.33, 1.55, [
-        (f"Speed: CPU {cpu}, GPU {gpu}", 18, AMBER, True), (f"95% within: CPU {cpu_95}, GPU {gpu_95}", 16, WHITE, False),
+        (f"Speed: CPU {cpu}, GPU {gpu}", 18, INK, True), (f"95% within: CPU {cpu_95}, GPU {gpu_95}", 16, INK, False),
         (f"Laptop simulation: {hardware('cpu')} / {hardware('gpu')}", 14, GREY, False)], align=PP_ALIGN.LEFT)
     images = {part: show(read("dataset", "images", part)) for part in ("train", "val")}
     source(slide, f"Trained on {images['train']} photos; limits chosen on {images['val']} other photos. "
@@ -333,17 +329,17 @@ def slide_5(deck):
         "This is our assumption, and no customer has confirmed it yet. "
         "For a closed product we need a paid Ultralytics licence, or a model with an Apache 2.0 licence.")
     # These two facts are copied from docs/SOURCES.md (facts 3 and 4).
-    box(slide, 0.6, 1.75, 5.6, 2.35, [("218,543", 54, DARK, True), ("factories in operation in India, 2024-25", 18, DARK, False)], AMBER)
-    box(slide, 0.6, 4.3, 5.6, 2.35, [("Almost 10,500", 44, WHITE, True), ("new industrial robots in India in 2025, up 15%", 18, GREY, False)])
-    text(slide, 6.7, 1.75, 6.0, 0.4, "Business idea (our assumption)", 20, AMBER, True)
+    box(slide, 0.6, 1.75, 5.6, 2.35, [("218,543", 54, ONLIGHT, True), ("factories in operation in India, 2024-25", 18, ONLIGHT, False)], YELLOW)
+    box(slide, 0.6, 4.3, 5.6, 2.35, [("Almost 10,500", 44, INK, True), ("new industrial robots in India in 2025, up 15%", 18, GREY, False)])
+    text(slide, 6.7, 1.75, 6.0, 0.4, "Business idea (our assumption)", 20, INK, True)
     steps = [("1", "Paid pilot", "a few cameras, one area"), ("2", "Fee per camera", "software and updates"),
              ("3", "Setup service", "draw zones, connect alerts")]
     for i, (number, what, detail) in enumerate(steps):
         y = 2.3 + i * 1.08
         box(slide, 6.7, y, 6.03, 0.96)
-        box(slide, 6.9, y + 0.18, 0.6, 0.6, number, AMBER, 20, DARK, shape=MSO_SHAPE.OVAL)
-        text(slide, 7.75, y + 0.08, 4.8, 0.82, [(what, 20, WHITE, True), (detail, 16, GREY, False)], middle=True)
-    box(slide, 6.7, 5.6, 6.03, 1.05, [("Before we sell a closed product", 18, WHITE, True),
+        box(slide, 6.9, y + 0.18, 0.6, 0.6, number, YELLOW, 20, ONLIGHT, shape=MSO_SHAPE.OVAL)
+        text(slide, 7.75, y + 0.08, 4.8, 0.82, [(what, 20, INK, True), (detail, 16, GREY, False)], middle=True)
+    box(slide, 6.7, 5.6, 6.03, 1.05, [("Before we sell a closed product", 18, INK, True),
         ("Paid Ultralytics licence, or switch to an Apache 2.0 model", 16, GREY, False)], fill=None, outline=LINE, align=PP_ALIGN.LEFT)
     source(slide, "Sources: MoSPI, Annual Survey of Industries 2024-25; International Federation of Robotics, World Robotics 2026. "
                   "These are not sales forecasts.")
@@ -362,16 +358,16 @@ def slide_6(deck):
         "A site can grow by adding one local box per area. "
         "The camera number is a laptop simulation, so we must still test a real edge device.")
     # The boxes are not to scale: the true difference is far too large to draw.
-    box(slide, 0.6, 1.75, 3.6, 2.9, [(f"{video_gb:,.0f} GB", 44, WHITE, True), ("per day if all video", 18, GREY, False),
+    box(slide, 0.6, 1.75, 3.6, 2.9, [(f"{video_gb:,.0f} GB", 44, INK, True), ("per day if all video", 18, GREY, False),
         ("goes to a cloud", 18, GREY, False)])
     text(slide, 4.25, 2.9, 0.8, 0.5, "vs", 24, GREY, True, PP_ALIGN.CENTER)
-    box(slide, 5.1, 1.75, 3.0, 2.9, [(f"{alerts_mb:.1f} MB", 44, DARK, True), ("per day for", 18, DARK, False),
-        ("text alerts only", 18, DARK, False)], AMBER)
-    box(slide, 8.6, 1.75, 4.13, 2.9, [(f"{cpu} to {gpu}", 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, WHITE, False),
+    box(slide, 5.1, 1.75, 3.0, 2.9, [(f"{alerts_mb:.1f} MB", 44, ONLIGHT, True), ("per day for", 18, ONLIGHT, False),
+        ("text alerts only", 18, ONLIGHT, False)], YELLOW)
+    box(slide, 8.6, 1.75, 4.13, 2.9, [(f"{cpu} to {gpu}", 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, INK, False),
         ("Laptop simulation: processor", 14, GREY, False), ("to graphics card", 14, GREY, False)])
     steps = [("Now", f"One laptop, {clips} test clips"), ("Next", "One small local box per area"), ("Later", "Many sites, one alert view")]
     for i, (when, what) in enumerate(steps):
-        box(slide, 0.6 + i * 4.1, 5.0, 3.95, 1.3, [(when, 20, AMBER, True), (what, 18, WHITE, False)],
+        box(slide, 0.6 + i * 4.1, 5.0, 3.95, 1.3, [(when, 20, INK, True), (what, 18, INK, False)],
             shape=MSO_SHAPE.PENTAGON, align=PP_ALIGN.LEFT)
     source(slide, f"Calculated, not measured. Our assumptions: {cameras} cameras, {mbps} Mbit/s video each (1080p, Reolink guide), "
                   f"{alerts} alerts per camera per day, {size} bytes per alert.")
@@ -382,18 +378,19 @@ def slide_7(deck):
         "Our biggest gap is real factory video, because our clips are synthetic. "
         "Next we would measure speed on a real small device. "
         "We would also read the robot signal from the machine, because today it is a switch in our app. "
+        "The early warning also needs tests with people who really walk. "
         "The table shows where we catch the least today, so we know what to improve first.")
     steps = [("Real video", "from a pilot site, with consent"), ("Real edge device", "speed, heat, long runs"),
              ("Real robot signal", "now it is a switch in the app"), ("More hard photos", "dark, crowded, far away")]
     for i, (what, detail) in enumerate(steps):
         x = 0.6 + i * 3.1
-        box(slide, x, 1.8, 0.6, 0.6, str(i + 1), AMBER, 22, DARK, shape=MSO_SHAPE.OVAL)
+        box(slide, x, 1.8, 0.6, 0.6, str(i + 1), YELLOW, 22, ONLIGHT, shape=MSO_SHAPE.OVAL)
         if i < 3:
             box(slide, x + 0.75, 2.08, 2.2, 0.04, fill=LINE, shape=MSO_SHAPE.RECTANGLE)
-        text(slide, x, 2.55, 2.8, 0.95, [(what, 22, WHITE, True), (detail, 16, GREY, False)])
-    text(slide, 0.6, 3.95, 7, 0.35, "Where we catch the least today", 18, WHITE, True)
+        text(slide, x, 2.55, 2.8, 0.95, [(what, 22, INK, True), (detail, 16, GREY, False)])
+    text(slide, 0.6, 3.95, 7, 0.35, "Where we catch the least today", 18, INK, True)
     rows = [("Condition", "Caught", "False alarms")] + hardest_conditions()
-    table(slide, 0.6, 4.4, [4.0, 1.5, 1.5], 0.55, rows, [WHITE, GREEN, RED], 18)
+    table(slide, 0.6, 4.4, [4.0, 1.5, 1.5], 0.55, rows, [INK, GREEN, RED], 18)
     picture(slide, SHOTS / "results.png", 8.0, 3.95, 4.73, 2.7, "The honest error report in the ZoneGuard app")
     source(slide, "Test photos, helmet and vest counted together. Dark and blurred versions were made by us from the same photos.")
 

@@ -1,12 +1,46 @@
+# Dark control-room look: the screen stays near-black, strong colour only means an alarm.
 [theme]
 base = "dark"
-primaryColor = "#4FB3BF"
-backgroundColor = "#101820"
-secondaryBackgroundColor = "#1A2530"
-textColor = "#E8EEF2"
+primaryColor = "#4fa8e0"
+backgroundColor = "#05080b"
+secondaryBackgroundColor = "#0f151b"
+textColor = "#eef3f6"
+borderColor = "#2a333a"
+dataframeHeaderBackgroundColor = "#141b22"
+showWidgetBorder = true
+baseRadius = "none"
+buttonRadius = "none"
+baseFontSize = 16
+font = "Barlow, 'Segoe UI', sans-serif"
+headingFont = "Barlow, 'Segoe UI', sans-serif"
+headingFontWeights = [700, 700, 600]
+headingFontSizes = ["1.9rem", "1.35rem", "1.1rem"]
+metricValueFontSize = "2rem"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-Regular.ttf"
+weight = 400
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-Medium.ttf"
+weight = 500
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-SemiBold.ttf"
+weight = 600
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-Bold.ttf"
+weight = 700
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-SemiBold.ttf"
+weight = 600
 
 [server]
 maxUploadSize = 25
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false

@@ -4,8 +4,9 @@ import numpy as np
 from detector import letterbox, remove_doubles
 from edge import data_per_day, most_cameras, simulate_queue
 from monitor import CameraMonitor, camera_problem
-from rules import (MISSING, UNCLEAR, UNKNOWN_ZONE, WEARING, AlertLog, Detection, Zone, check_scene,
-                   inside, judge_gear, scene_problems)
+from report import priorities, report_html, seconds_ahead
+from rules import (MISSING, UNCLEAR, UNKNOWN_ZONE, WEARING, Alert, AlertLog, Detection, Zone, check_scene,
+                   heading_into, inside, judge_gear, scene_problems)
 from tracker import Tracker, overlap
 
 SIZE = (1000, 1000)
@@ -124,6 +125,26 @@ def test_forklift_distance():
     assert kinds(scene(driver)) == []
 
 
+# --- early warning before the robot zone ---
+def test_warns_before_a_person_walks_into_the_robot_zone():
+    robot = [Zone("Robot cell", FLOOR, robot=True)]                         # starts at x = 0.3
+    walk = lambda speed: [(t / 8, 0.15 + speed * t / 8, 0.6) for t in range(9)]
+    assert heading_into(walk(0.05), robot) == "Robot cell"                  # reaches it in 2 s
+    assert heading_into(walk(0.02), robot) is None                          # too slow to reach it soon
+    assert heading_into(walk(-0.05), robot) is None                         # walks away
+    assert heading_into(walk(0.05), [Zone("Walkway", FLOOR)]) is None       # not a robot zone
+    assert heading_into(walk(0.05)[:2], robot) is None                      # seen too briefly
+
+
+def test_early_warning_comes_before_the_critical_alert_and_only_while_running():
+    for running, expected in ((True, ["approach", "robot"]), (False, [])):
+        monitor = CameraMonitor("Camera 3", [Zone("Robot cell", FLOOR, robot=True)], 8)
+        for n in range(40):
+            x = 50 + 8 * n                                                  # walks to the right
+            monitor.step(n / 8, [d("person", (x, 200, x + 100, 600))], SIZE, running)
+        assert [a.kind for a in monitor.log.alerts] == expected
+
+
 # --- alerts ---
 def run(frames, need=3, window=5):
     log = AlertLog("Camera 1", need, window)
@@ -200,3 +221,15 @@ def test_queue_drops_pictures_only_when_overloaded():
 
 def test_data_per_day():
     assert data_per_day(1, 2, 100, 250) == (21.6, 0.025)
+
+
+# --- shift report ---
+def test_report_puts_the_most_serious_problem_first_and_names_no_person():
+    robot = Alert("robot", "in zone", "Person 7", "Robot cell", "Camera 3", 8.0, 10.0)
+    early = Alert("approach", "heading", "Person 7", "Walkway", "Camera 3", 6.5, 8.0)
+    vest = Alert("vest", "no vest", "Person 2", "Assembly", "Camera 2", 2.0)  # not ended
+    alerts = [vest, early, robot]
+    assert [p["seconds"] for p in priorities(alerts, 14)] == [2.0, 1.5, 12.0]
+    assert seconds_ahead(alerts, robot) == 1.5 and seconds_ahead(alerts, vest) is None
+    page = report_html(alerts, 14, str, "note")
+    assert "Robot cell" in page and "Person 7" not in page

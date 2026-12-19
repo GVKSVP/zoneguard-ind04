@@ -1,0 +1,9 @@
+* { box-sizing: border-box; margin: 0; }
+.gate { display: grid; gap: 8px; font-family: Barlow, "Segoe UI", sans-serif; }
+.view { position: relative; background: #05080b; border: 1px solid #2a333a; overflow: hidden; aspect-ratio: 4 / 3; }
+.view video, .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.view p { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #9db0bc; font-size: 17px; }
+.view p[hidden] { display: none; }
+button { height: 48px; border: 0; background: #eef3f6; color: #05080b; font: 600 17px/1 Barlow, "Segoe UI", sans-serif; cursor: pointer; }
+button:hover { background: #fff; }
+button:focus-visible { outline: 3px solid #4fa8e0; outline-offset: 2px; }

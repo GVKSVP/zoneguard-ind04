@@ -2,7 +2,7 @@
 
 **Hackday 2.0 · Problem IND04: Edge-Computed Computer Vision for Real-Time PPE Compliance**
 
-ZoneGuard watches factory cameras and tells a supervisor who needs help right now: a missing helmet or vest, a person in a robot cell while the robot runs, a person very close to a forklift, or a camera that cannot see.
+ZoneGuard watches factory cameras and tells a supervisor who needs help right now: a missing helmet or vest, a person in a robot cell while the robot runs, a person very close to a forklift, or somebody about to walk into that robot cell. It also says when a camera cannot see.
 
 > Prototype. It helps a supervisor and does not replace safety equipment, machine guards or trained staff.
 
@@ -10,9 +10,14 @@ ZoneGuard watches factory cameras and tells a supervisor who needs help right no
 
 ## What makes it different
 
+- **It warns before the danger.** If a person walks towards a running robot and would reach its zone within two seconds, a warning comes first.
+- **Live gate.** Stand in front of a webcam, and the real model says if helmet and vest are on.
+- **A shift report that says what to fix first**, ready to print. It shows places, not people.
+- **Quiet until something is wrong.** The screen is plain grey, like a real control room. The only strong colours are those of an alarm, with safety-sign symbols and words, so nobody depends on colour alone.
 - **Each zone has its own rules.** Draw a zone, choose the gear. A robot zone is closed only while the robot runs.
 - **The gear must be on the right person.** A helmet in the hand does not count.
 - **Three answers, not two:** wearing, missing, or *can't tell*. "Can't tell" goes to a human.
+- **Spoken alerts** in English, Hindi and Telugu, without internet.
 - **One steady alert per event**, with a start, an end and a severity. Single wrong frames change nothing.
 - **A blind camera raises an alert**, because it must not look like a safe camera.
 - **Honest results.** The app shows what it missed and its false alarms.
@@ -42,6 +47,8 @@ No key, internet connection or graphics card is needed after the installation.
 | `rules.py` | Linking gear, zones, rules, alerts. Plain code, no AI |
 | `tracker.py` | Keeps the same number for a person between frames |
 | `monitor.py` | Joins the parts, checks the camera view, draws, blurs faces |
+| `screens/` | The video wall and the live gate in the browser. They only show results; Python makes every safety decision |
+| `report.py` | The shift report: what to fix first |
 | `edge.py` | Simulates many cameras on one small computer |
 | `prepare_data.py`, `train.py` | Prepare the photos and train |
 | `evaluate.py`, `benchmark.py` | Measure errors and speed, and save them in `results/` |
@@ -85,22 +92,23 @@ The last two rows use the same photos, made dark or blurred by us.
 
 Mean mAP50: 88.6%.
 
-**Video alerts:** 6 of 6 planned events in four synthetic clips raised an alert, with 0 repeated and 0 false alerts. This checks the alert logic and is too small to prove accuracy.
+**Video alerts:** 7 of 7 planned events in four synthetic clips raised an alert, with 0 repeated and 0 false alerts. This checks the alert logic and is too small to prove accuracy.
 
 **Speed** (one picture, all steps; laptop, not a small edge device):
 
 | Hardware | Typical (median) | Slow case (95th percentile) |
 |---|---|---|
-| Intel(R) Core(TM) i7-14650HX | 131 ms | 151 ms |
-| NVIDIA GeForce RTX 5060 Laptop GPU | 34 ms | 50 ms |
+| Intel(R) Core(TM) i7-14650HX | 130 ms | 158 ms |
+| NVIDIA GeForce RTX 5060 Laptop GPU | 35 ms | 53 ms |
 
-**Why this model?** We compared three on the validation photos and chose the one that missed the fewest people:
+**Why this model?** We compared four on the validation photos and chose the one that missed the fewest people. Training with bigger pictures (1280 pixels) did not help, so we kept 960:
 
 | Model | No helmet: caught | No vest: caught | False alarms |
 |---|---|---|---|
 | Nano, 640 pixels | 116 of 160 | 80 of 112 | 17 |
 | Small, 640 pixels | 128 of 160 | 91 of 112 | 25 |
 | **Small, 960 pixels (used)** | 137 of 160 | 99 of 112 | 22 |
+| Small, 1280 pixels | 138 of 160 | 97 of 112 | 22 |
 
 The ONNX file gave the same 620 of 620 boxes as the original model on 50 photos.
 
@@ -113,7 +121,9 @@ The ONNX file gave the same 620 of 620 boxes as the original model on 50 photos.
 - The halls in the clips and sample photos come from validation and test photos, with the original people removed. The people in them were never used for training.
 - Zones and distances are judged from a flat picture, not measured in metres.
 - The robot signal is a switch in the app. No real robot or small edge device was used.
-- The control room shows pre-recorded detections with live rules. "Check a photo" runs the model live.
+- The control room shows pre-recorded detections with live rules. "Gate check" and "Photo check" run the model live.
+- The early warning assumes that people keep walking in a straight line. It was tested on one synthetic event and not on real walking.
+- The live gate was tested with a simulated webcam. It does not open a real gate.
 
 ## Repeat our numbers
 
@@ -124,7 +134,8 @@ python prepare_data.py
 python train.py --name ppe_s
 python train.py --name ppe_n --model yolo26n.pt
 python train.py --name ppe_s960 --size 960 --batch 8
-python train.py --name ppe_s960 --size 960 --export     (the same for the other two, with their own name and size)
+python train.py --name ppe_s1280 --size 1280 --batch 4
+python train.py --name ppe_s960 --size 960 --export     (the same for the others, with their own name and size)
 python evaluate.py compare                              (then copy the best one to models/ppe.onnx)
 python make_clips.py
 python evaluate.py thresholds
@@ -138,4 +149,5 @@ pytest
 
 - Photos: Ultralytics Construction-PPE Dataset, Ultralytics team, November 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut out people and placed them in new scenes.
 - Model: fine-tuned from Ultralytics YOLO26, AGPL-3.0. For this reason this project is also published under [AGPL-3.0](LICENSE).
-- Voices: see [sounds/README.md](sounds/README.md). All sources: [docs/SOURCES.md](docs/SOURCES.md).
+- Typeface: Barlow, by The Barlow Project Authors, [SIL Open Font License 1.1](static/fonts/OFL.txt). The signs and the logo were drawn for this project.
+- Voices: see [static/sounds/README.md](static/sounds/README.md). All sources: [docs/SOURCES.md](docs/SOURCES.md).

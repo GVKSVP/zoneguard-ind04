@@ -8,14 +8,17 @@ import os
 from pathlib import Path
 
 import cv2
+import imageio_ffmpeg
 import numpy as np
 
-from rules import Person, Zone, inside, near_forklift
+from rules import LOOK_AHEAD, Person, Zone, inside, near_forklift
 
 PHOTOS = Path("data/ppe/images")
 CUTS = Path("data/cutouts")
 OUT = Path("samples")
-W, H, FPS, SECONDS = 960, 640, 8, 14
+SHOW = Path("static")
+W, H, FPS, SECONDS = 960, 640, 8, 14  # the model checks 8 pictures per second
+SHOW_FPS = 24  # the app shows a smoother version with blurred faces
 
 # name: (photo, which person counted from the left, wears helmet, wears vest)
 PEOPLE = {
@@ -129,6 +132,28 @@ def paste(frame, cutout, foot, height, tilt=0.0):
     frame[y1:y2, x1:x2] = part[:, :, :3] * alpha + frame[y1:y2, x1:x2] * (1 - alpha)
 
 
+def walk(cutout, t):
+    """Lift the left and the right foot in turn, so that a still photo seems to walk."""
+    hip = int(cutout.shape[0] * 0.52)
+    legs = cutout[hip:]
+    height, width = legs.shape[:2]
+    swing = np.sin(t * 2 * np.pi * 0.9)
+    right = np.clip((np.linspace(0, 1, width) - 0.3) / 0.4, 0, 1)  # 0 = left leg, 1 = right leg, soft change in between
+    lift = 0.12 * (max(swing, 0) * (1 - right) + max(-swing, 0) * right)
+    map_y = np.arange(height)[:, None] / (1 - lift)                # a lifted leg gets a little shorter from the hip down
+    map_x = np.tile(np.arange(width), (height, 1))
+    out = cutout.copy()
+    out[hip:] = cv2.remap(legs, map_x.astype(np.float32), map_y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    return out
+
+
+def hide_face(cutout):
+    h, w = cutout.shape[:2]
+    part = cutout[int(h * .05):int(h * .18), int(w * .2):int(w * .8), :3]
+    part[:] = cv2.GaussianBlur(part, (0, 0), w / 22)
+    return cutout
+
+
 def draw_robot(frame, base, t):
     """A simple drawn robot arm that swings."""
     bx, by = int(base[0] * W), int(base[1] * H)
@@ -182,24 +207,28 @@ def true_events(clip):
             kinds = [k for k, worn in (("helmet", helmet), ("vest", vest)) if k in zone.needs and not worn]
             if zone.robot:
                 kinds.append("robot")
+                # The early warning should come during the last seconds before the person enters.
+                events.append({"kind": "approach", "zone": None, "person": name, "start": times[0] - LOOK_AHEAD, "end": times[0]})
             events += [{"kind": k, "zone": zone.name, "person": name, "start": times[0], "end": times[-1]} for k in kinds]
     if "covered_from" in clip:
         events.append({"kind": "camera", "zone": "whole camera", "person": "", "start": clip["covered_from"], "end": SECONDS})
     return events
 
 
-def render(clip):
+def render(clip, fps, blur):
     background = clean_background(clip["photo"])
     noise = np.random.default_rng(0)
-    for f in range(SECONDS * FPS):
-        t, frame = f / FPS, background.copy()
+    cutouts = {n: cv2.imread(str(CUTS / f"{n}.png"), cv2.IMREAD_UNCHANGED) for n, _ in clip["people"]}
+    if blur:
+        cutouts = {n: hide_face(c) for n, c in cutouts.items()}
+    for f in range(SECONDS * fps):
+        t, frame = f / fps, background.copy()
         if "robot_arm" in clip:
             draw_robot(frame, clip["robot_arm"], t)
         spots = [(p[1], p[0], n) for n, path in clip["people"] if (p := position(path, t))]
         for y, x, name in sorted(spots):
-            step = np.sin(t * 2 * np.pi * 1.4)
-            cutout = cv2.imread(str(CUTS / f"{name}.png"), cv2.IMREAD_UNCHANGED)
-            paste(frame, cutout, (x * W, y * H - 2 * abs(step)), person_height(y, clip["horizon"]), step * 1.2)
+            step = np.sin(t * 2 * np.pi * 0.9)
+            paste(frame, walk(cutouts[name], t), (x * W, y * H - 2 * abs(step)), person_height(y, clip["horizon"]), step)
         if t >= clip.get("covered_from", 1e9):
             frame = (frame * 0.05).astype(np.uint8)
         grain = noise.normal(0, 2.5, frame.shape)
@@ -228,6 +257,18 @@ def tricky_photos():
     cv2.imwrite(str(OUT / "photo_hidden_head.jpg"), hidden)
 
 
+def wall_video():
+    """The smooth video for the app: four cameras in one picture, so that they can never drift apart."""
+    SHOW.mkdir(exist_ok=True)
+    # H.264 plays in every browser. A key frame twice per second makes jumping quick.
+    writer = imageio_ffmpeg.write_frames(str(SHOW / "cameras.mp4"), (2 * W, 2 * H), fps=SHOW_FPS, codec="libx264", pix_fmt_in="bgr24",
+                                         macro_block_size=8, output_params=["-crf", "27", "-g", "12", "-movflags", "+faststart"])
+    writer.send(None)
+    for one, two, three, four in zip(*(render(clip, SHOW_FPS, blur=True) for clip in CLIPS.values())):
+        writer.send(np.vstack([np.hstack([one, two]), np.hstack([three, four])]).tobytes())
+    writer.close()
+
+
 def main():
     cut_out_people()
     OUT.mkdir(exist_ok=True)
@@ -235,13 +276,14 @@ def main():
     answers = {}
     for name, clip in CLIPS.items():
         video = cv2.VideoWriter(str(OUT / f"{name}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (W, H))
-        for frame in render(clip):
+        for frame in render(clip, FPS, blur=False):
             video.write(frame)
         video.release()
         zones = [{"name": z.name, "points": z.points, "needs": z.needs, "robot": z.robot} for z in clip["zones"]]
-        answers[name] = {"zones": zones, "true_events": true_events(clip)}
+        answers[name] = {"horizon": clip["horizon"], "zones": zones, "true_events": true_events(clip)}
         print(name, os.path.getsize(OUT / f"{name}.mp4") // 1024, "KB", answers[name]["true_events"])
     (OUT / "clips.json").write_text(json.dumps(answers, indent=2))
+    wall_video()
 
 
 if __name__ == "__main__":

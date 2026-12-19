@@ -405,6 +405,7 @@ def main():
     OUT.parent.mkdir(exist_ok=True)
     deck.core_properties.title = "ZoneGuard - IND04"
     deck.core_properties.author = ""
+    deck.core_properties.last_modified_by = ""
     deck.save(OUT)
     words = [shape.text_frame.text for s in deck.slides for shape in s.shapes if shape.has_text_frame]
     words += [cell.text for s in deck.slides for shape in s.shapes if shape.has_table for cell in shape.table.iter_cells()]

@@ -23,6 +23,7 @@ from rules import Person
 TEAM = "[Team name]"
 MEMBERS = "[Member names]"
 
+APP = "https://zoneguard-ind04-glpiug6gypiksqjivvdeyd.streamlit.app"
 OUT = Path("docs/ZoneGuard_IND04.pptx")
 SHOTS = Path("docs/screenshots")
 PENDING = "pending"
@@ -161,6 +162,17 @@ def picture(slide, path, x, y, w, h, description, fill_frame=False):
     item._element.nvPicPr.cNvPr.set("descr", description)
 
 
+def camera_pictures(second=4.5):
+    """Save one picture of each sample camera. The faces in this video are already blurred."""
+    video = cv2.VideoCapture("static/cameras.mp4")
+    video.set(cv2.CAP_PROP_POS_MSEC, second * 1000)
+    frame = video.read()[1]
+    h, w = frame.shape[0] // 2, frame.shape[1] // 2
+    for i in range(4):
+        y, x = i // 2 * h, i % 2 * w
+        cv2.imwrite(str(SHOTS / f"camera_{i + 1}.jpg"), frame[y:y + h, x:x + w])
+
+
 def table(slide, x, y, widths, row_height, rows, colours=None, size=16):
     """First row = headings. `colours` gives one text colour per column."""
     shape = slide.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y), Inches(sum(widths)),
@@ -221,7 +233,7 @@ def slide_1(deck):
     title = slide.shapes.title
     title.left, title.top, title.width, title.height = Inches(0.6), Inches(0.75), Inches(5.6), Inches(1.3)
     photo = cv2.imread("samples/photo_helmet_in_hand.jpg")
-    blur_faces(photo, [Person((232, 184, 423, 592)), Person((506, 208, 616, 542))])
+    blur_faces(photo, [Person((232, 184, 423, 592), head=(296, 196, 350, 225)), Person((506, 208, 616, 542), head=(552, 209, 596, 250))])
     cv2.imwrite(str(SHOTS / "helmet_in_hand.jpg"), photo)
     picture(slide, SHOTS / "helmet_in_hand.jpg", 6.6, 0, 6.733, 7.5,
             "Warehouse test scene: one worker carries a helmet in the hand, another wears helmet and vest", True)
@@ -278,7 +290,7 @@ def slide_3(deck):
               ("Workers", "No face recognition")]
     for i, (who, gain) in enumerate(others):
         box(slide, 8.0, 3.6 + i * 1.04, 4.73, 0.94, [(who, 20, INK, True), (gain, 16, GREY, False)], align=PP_ALIGN.LEFT)
-    source(slide, "User needs are our own assumptions. We have not interviewed users yet.")
+    source(slide, f"Live app: {APP}   |   User needs are our own assumptions. We have not interviewed users yet.")
 
 
 def slide_4(deck):
@@ -289,29 +301,31 @@ def slide_4(deck):
         "Only the text alert needs to leave the machine. "
         f"The table uses {show(photos)} test photos that the model never saw, and it shows misses and false alarms too. "
         "The speed is a laptop simulation, not a real edge device.")
-    box(slide, 0.6, 1.7, 10.3, 2.05, fill=None, outline=LINE)
-    text(slide, 0.8, 1.78, 6, 0.3, "LOCAL MACHINE", 14, GREY, True)
-    steps = [("Camera", "picture"), ("Detect", "YOLO + ONNX"), ("Link gear", "to a person"), ("Zone rules", "plain code"),
-             ("Steady alert", "one per event")]
-    for i, (word, detail) in enumerate(steps):
-        box(slide, 0.8 + i * 1.99, 2.2, 1.91, 1.35, [(word, 20, INK, True), (detail, 14, GREY, False)],
-            shape=MSO_SHAPE.PENTAGON if i < 4 else MSO_SHAPE.RECTANGLE, align=PP_ALIGN.LEFT)
-    box(slide, 10.98, 2.65, 0.42, 0.45, fill=YELLOW, shape=MSO_SHAPE.RIGHT_ARROW)
-    box(slide, 11.48, 2.2, 1.25, 1.35, "Text alert only", YELLOW, 18, ONLIGHT)
+    box(slide, 0.6, 1.55, 10.3, 2.45, fill=None, outline=LINE)
+    text(slide, 0.8, 1.6, 6, 0.3, "LOCAL MACHINE", 14, GREY, True)
+    steps = [("Camera", "picture", "camera_3.jpg"), ("Detect", "YOLO + ONNX", "step_find.png"),
+             ("Link gear", "to a person", "step_link.png"), ("Zone rules", "plain code", "step_place.png"),
+             ("Steady alert", "one per event", "step_alert.png")]
+    for i, (word, detail, shot) in enumerate(steps):
+        x = 0.8 + i * 1.99
+        picture(slide, SHOTS / shot, x, 1.92, 1.91, 1.43, f"Step {i + 1}: {word}", True)
+        text(slide, x, 3.38, 1.91, 0.6, [(f"{i + 1} {word}", 18, INK, True), (detail, 14, GREY, False)])
+    box(slide, 10.98, 2.4, 0.42, 0.45, fill=YELLOW, shape=MSO_SHAPE.RIGHT_ARROW)
+    box(slide, 11.48, 2.0, 1.25, 1.2, "Text alert only", YELLOW, 18, ONLIGHT)
 
-    text(slide, 0.6, 3.95, 7.4, 0.35, f"People without gear, on {show(photos)} unseen test photos", 18, INK, True)
+    text(slide, 0.6, 4.08, 7.4, 0.35, f"People without gear, on {show(photos)} unseen test photos", 18, INK, True)
     rows = [["", "Total", "Caught", "Not noticed", "Can't tell", "False alarms"]]
     rows += [[name] + [show(v) for v in violation_row(gear)] for name, gear in (("No helmet", "helmet"), ("No vest", "vest"))]
-    table(slide, 0.6, 4.4, [1.5, 1.15, 1.15, 1.15, 1.15, 1.4], 0.62, rows, [INK, INK, GREEN, RED, INK, RED], 18)
+    table(slide, 0.6, 4.5, [1.5, 1.15, 1.15, 1.15, 1.15, 1.4], 0.62, rows, [INK, INK, GREEN, RED, INK, RED], 18)
 
     events, caught = read("clips", "events"), read("clips", "caught")
     missed = None if None in (events, caught) else events - caught
-    box(slide, 8.4, 3.95, 4.33, 1.0, [
+    box(slide, 8.4, 4.1, 4.33, 1.0, [
         (f"Clips: {show(caught)} of {show(events)} events caught", 18, GREEN, True),
         (f"{show(missed)} missed, {show(read('clips', 'false_alerts'))} false, {show(read('clips', 'repeated_alerts'))} repeated",
          16, INK, False)], align=PP_ALIGN.LEFT)
     (cpu, cpu_95), (gpu, gpu_95) = speed("cpu"), speed("gpu")
-    box(slide, 8.4, 5.1, 4.33, 1.55, [
+    box(slide, 8.4, 5.22, 4.33, 1.5, [
         (f"Speed: CPU {cpu}, GPU {gpu}", 18, INK, True), (f"95% within: CPU {cpu_95}, GPU {gpu_95}", 16, INK, False),
         (f"Laptop simulation: {hardware('cpu')} / {hardware('gpu')}", 14, GREY, False)], align=PP_ALIGN.LEFT)
     images = {part: show(read("dataset", "images", part)) for part in ("train", "val")}
@@ -329,8 +343,9 @@ def slide_5(deck):
         "This is our assumption, and no customer has confirmed it yet. "
         "For a closed product we need a paid Ultralytics licence, or a model with an Apache 2.0 licence.")
     # These two facts are copied from docs/SOURCES.md (facts 3 and 4).
-    box(slide, 0.6, 1.75, 5.6, 2.35, [("218,543", 54, ONLIGHT, True), ("factories in operation in India, 2024-25", 18, ONLIGHT, False)], YELLOW)
-    box(slide, 0.6, 4.3, 5.6, 2.35, [("Almost 10,500", 44, INK, True), ("new industrial robots in India in 2025, up 15%", 18, GREY, False)])
+    picture(slide, SHOTS / "camera_4.jpg", 0.6, 1.75, 5.6, 2.2, "A storage aisle with a forklift and a worker", True)
+    box(slide, 0.6, 3.95, 5.6, 1.45, [("218,543", 44, ONLIGHT, True), ("factories in operation in India, 2024-25", 18, ONLIGHT, False)], YELLOW)
+    box(slide, 0.6, 5.5, 5.6, 1.15, [("Almost 10,500", 32, INK, True), ("new industrial robots in India in 2025, up 15%", 18, GREY, False)])
     text(slide, 6.7, 1.75, 6.0, 0.4, "Business idea (our assumption)", 20, INK, True)
     steps = [("1", "Paid pilot", "a few cameras, one area"), ("2", "Fee per camera", "software and updates"),
              ("3", "Setup service", "draw zones, connect alerts")]
@@ -342,7 +357,7 @@ def slide_5(deck):
     box(slide, 6.7, 5.6, 6.03, 1.05, [("Before we sell a closed product", 18, INK, True),
         ("Paid Ultralytics licence, or switch to an Apache 2.0 model", 16, GREY, False)], fill=None, outline=LINE, align=PP_ALIGN.LEFT)
     source(slide, "Sources: MoSPI, Annual Survey of Industries 2024-25; International Federation of Robotics, World Robotics 2026. "
-                  "These are not sales forecasts.")
+                  "Not sales forecasts. Photo: our test scene.")
 
 
 def slide_6(deck):
@@ -358,19 +373,19 @@ def slide_6(deck):
         "A site can grow by adding one local box per area. "
         "The camera number is a laptop simulation, so we must still test a real edge device.")
     # The boxes are not to scale: the true difference is far too large to draw.
-    box(slide, 0.6, 1.75, 3.6, 2.9, [(f"{video_gb:,.0f} GB", 44, INK, True), ("per day if all video", 18, GREY, False),
-        ("goes to a cloud", 18, GREY, False)])
-    text(slide, 4.25, 2.9, 0.8, 0.5, "vs", 24, GREY, True, PP_ALIGN.CENTER)
-    box(slide, 5.1, 1.75, 3.0, 2.9, [(f"{alerts_mb:.1f} MB", 44, ONLIGHT, True), ("per day for", 18, ONLIGHT, False),
-        ("text alerts only", 18, ONLIGHT, False)], YELLOW)
-    box(slide, 8.6, 1.75, 4.13, 2.9, [(f"{cpu} to {gpu}", 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, INK, False),
-        ("Laptop simulation: processor", 14, GREY, False), ("to graphics card", 14, GREY, False)])
+    box(slide, 0.6, 1.65, 3.6, 1.75, [(f"{video_gb:,.0f} GB", 44, INK, True), ("a day if all video goes to a cloud", 16, GREY, False)])
+    text(slide, 4.25, 2.3, 0.8, 0.5, "vs", 24, GREY, True, PP_ALIGN.CENTER)
+    box(slide, 5.1, 1.65, 3.0, 1.75, [(f"{alerts_mb:.1f} MB", 44, ONLIGHT, True), ("a day for text alerts only", 16, ONLIGHT, False)], YELLOW)
+    box(slide, 8.6, 1.65, 4.13, 1.75, [(f"{cpu} to {gpu}", 44, GREEN, True), (f"cameras at {fps} pictures per second", 18, INK, False),
+        ("Laptop simulation: processor to graphics card", 14, GREY, False)])
+    for i in range(4):
+        picture(slide, SHOTS / f"camera_{i + 1}.jpg", 0.6 + i * 3.06, 3.6, 2.95, 1.75, f"Sample camera {i + 1}", True)
     steps = [("Now", f"One laptop, {clips} test clips"), ("Next", "One small local box per area"), ("Later", "Many sites, one alert view")]
     for i, (when, what) in enumerate(steps):
-        box(slide, 0.6 + i * 4.1, 5.0, 3.95, 1.3, [(when, 20, INK, True), (what, 18, INK, False)],
+        box(slide, 0.6 + i * 4.1, 5.55, 3.95, 1.15, [(when, 20, INK, True), (what, 18, INK, False)],
             shape=MSO_SHAPE.PENTAGON, align=PP_ALIGN.LEFT)
     source(slide, f"Calculated, not measured. Our assumptions: {cameras} cameras, {mbps} Mbit/s video each (1080p, Reolink guide), "
-                  f"{alerts} alerts per camera per day, {size} bytes per alert.")
+                  f"{alerts} alerts per camera per day, {size} bytes per alert. Photos: our test scenes.")
 
 
 def slide_7(deck):
@@ -397,6 +412,7 @@ def slide_7(deck):
 
 def main():
     deck = new_deck()
+    camera_pictures()
     for make in (slide_1, slide_2, slide_3, slide_4, slide_5, slide_6, slide_7):
         make(deck)
     OUT.parent.mkdir(exist_ok=True)

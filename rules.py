@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 WEARING, MISSING, UNCLEAR = "wearing", "missing", "can't tell"
 UNKNOWN_ZONE = "can't tell"
+WHOLE_PICTURE = [(0, 0), (1, 0), (1, 1), (0, 1)]
 
 MIN_PERSON_HEIGHT = 40   # pixels; a smaller person cannot be judged fairly
 HEAD_PART = 0.35         # a worn helmet has its centre in the top 35% of the person
@@ -37,6 +38,11 @@ class Zone:
     needs: tuple = ()         # gear that is required here: "helmet", "vest"
     robot: bool = False       # nobody may enter while the robot runs
 
+    @property
+    def everywhere(self):
+        """Does the zone cover the whole picture? Then it does not matter where the feet are."""
+        return self.points == WHOLE_PICTURE
+
 
 @dataclass
 class Person:
@@ -45,6 +51,7 @@ class Person:
     vest: str = UNCLEAR
     zone: str | None = None   # zone name, None (in no zone) or UNKNOWN_ZONE
     id: int = 0
+    head: tuple | None = None # the helmet or bare head, when it was found
     problems: list = field(default_factory=list)  # list of (kind, text)
     unclear: list = field(default_factory=list)   # things a human must check
 
@@ -68,7 +75,7 @@ def _on_body_part(kind, item, person):
     return BODY_PART[0] <= down <= BODY_PART[1]
 
 
-def _owner(kind, item, people):
+def wearer(kind, item, people):
     """The person who wears this item: the best-placed one, or None."""
     fits = [i for i, p in enumerate(people) if _on_body_part(kind, item, p.box)]
     if not fits:
@@ -92,11 +99,13 @@ def judge_gear(detections):
         kind = d.label.removeprefix("no_")
         if kind not in ("helmet", "vest"):
             continue
-        owner = _owner(kind, d.box, people)
+        owner = wearer(kind, d.box, people)
         if owner is not None:
             answer = MISSING if d.label.startswith("no_") else WEARING
             scores = evidence.setdefault((owner, kind), {})
             scores[answer] = max(scores.get(answer, 0), d.score)
+            if kind == "helmet":
+                people[owner].head = people[owner].head or d.box
 
     for i, person in enumerate(people):
         if person.box[3] - person.box[1] < MIN_PERSON_HEIGHT:
@@ -137,12 +146,13 @@ def zone_of(person, people, zones, picture_size):
     """Name of the zone under the person's feet. A robot zone wins when zones overlap."""
     if not zones:
         return None
+    everywhere = [z for z in zones if z.everywhere]
     if feet_hidden(person, people, picture_size):
-        return UNKNOWN_ZONE
+        return everywhere[0].name if everywhere and not any(z.robot for z in zones) else UNKNOWN_ZONE
     x1, _, x2, y2 = person.box
     foot = ((x1 + x2) / 2 / picture_size[0], y2 / picture_size[1])
     found = [z for z in zones if inside(foot, z.points)]
-    found.sort(key=lambda z: not z.robot)
+    found.sort(key=lambda z: (not z.robot, z.everywhere))
     return found[0].name if found else None
 
 

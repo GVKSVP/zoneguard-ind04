@@ -13,11 +13,12 @@ ZoneGuard watches factory cameras and tells a supervisor who needs help right no
 - **It warns before the danger.** If a person walks towards a running robot and would reach its zone within two seconds, a warning comes first.
 - **Live gate.** Stand in front of a webcam, and the real model says if helmet and vest are on.
 - **A shift report that says what to fix first**, ready to print. It shows places, not people.
-- **Quiet until something is wrong.** The screen is plain grey, like a real control room. The only strong colours are those of an alarm, with safety-sign symbols and words, so nobody depends on colour alone.
+- **Quiet until something is wrong.** The screen is dark, and one big camera shows the most urgent place. The strong colours are those of real safety signs: red for stop, yellow for a warning, green for safe. There is always a sign or a word too, so nobody depends on colour alone.
 - **Each zone has its own rules.** Draw a zone, choose the gear. A robot zone is closed only while the robot runs.
 - **The gear must be on the right person.** A helmet in the hand does not count.
 - **Three answers, not two:** wearing, missing, or *can't tell*. "Can't tell" goes to a human.
 - **Spoken alerts** in English, Hindi and Telugu, without internet.
+- **Each person is counted once**, also in your own video with a moving camera, and when somebody is hidden for a moment.
 - **One steady alert per event**, with a start, an end and a severity. Single wrong frames change nothing.
 - **A blind camera raises an alert**, because it must not look like a safe camera.
 - **Honest results.** The app shows what it missed and its false alarms.
@@ -45,7 +46,8 @@ No key, internet connection or graphics card is needed after the installation.
 | `app.py` | Screens |
 | `detector.py` | Runs the ONNX model |
 | `rules.py` | Linking gear, zones, rules, alerts. Plain code, no AI |
-| `tracker.py` | Keeps the same number for a person between frames |
+| `tracker.py` | Keeps the same number for a person, also when the camera moves or the person is hidden for up to 2.5 seconds |
+| `video.py` | Looks back over an uploaded video: counts each person once and gives one steady answer |
 | `monitor.py` | Joins the parts, checks the camera view, draws, blurs faces |
 | `screens/` | The video wall and the live gate in the browser. They only show results; Python makes every safety decision |
 | `report.py` | The shift report: what to fix first |
@@ -116,13 +118,14 @@ The ONNX file gave the same 620 of 620 boxes as the original model on 50 photos.
 
 - The model learned from 700 photos, some of them computer-made. It must be tested on photos from the real site before use.
 - Small, far-away people and bare heads are the hardest.
-- The video clips are synthetic. They test the alert logic, not accuracy in a real factory.
+- The video clips are synthetic, and we adjusted their pictures while making them, until the model saw the people clearly. An early version of the new clips gave one false alert. They test the alert logic, not accuracy in a real factory.
 - Some labels in the photo set can be argued about, for example grey caps or work jackets with thin reflective strips. We did not change the test labels.
 - The halls in the clips and sample photos come from validation and test photos, with the original people removed. The people in them were never used for training.
 - Zones and distances are judged from a flat picture, not measured in metres.
 - The robot signal is a switch in the app. No real robot or small edge device was used.
 - The control room shows pre-recorded detections with live rules. "Gate check" and "Photo check" run the model live.
 - The early warning assumes that people keep walking in a straight line. It was tested on one synthetic event and not on real walking.
+- In your own videos, only the first 10 seconds are checked. A person who is hidden for more than 2.5 seconds can get a new number, and the model can still be wrong about small or far-away people.
 - The live gate was tested with a simulated webcam. It does not open a real gate.
 
 ## Repeat our numbers

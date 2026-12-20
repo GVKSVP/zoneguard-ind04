@@ -1,12 +1,11 @@
-// The video wall. Python decides everything about safety; this file only plays the clips and draws the results.
-const RED = "#ff3b47", YELLOW = "#ffc21e", WHITE = "#ffffff", DIM = "#9db0bc";
-const BOX = ["rgba(255,255,255,0.72)", YELLOW, YELLOW, RED];  // person box colour by severity (0 = nothing wrong)
-const LABEL = ["Normal", "Medium", "High", "Critical"];
-const walls = new WeakMap();
+// The control room. Python decides everything about safety; this file only plays the cameras and draws the results.
+const walls = new WeakMap(), calm = matchMedia("(prefers-reduced-motion: reduce)");
+let clip, voice = "";  // the loaded video and the chosen voice are kept while the app is open, also on other pages
 
-export default function ({ parentElement, data }) {
+export default function ({ parentElement, data, setStateValue }) {
   let wall = walls.get(parentElement);
   if (!wall) walls.set(parentElement, (wall = new Wall(parentElement)));
+  wall.tell = (running, press) => setStateValue("robot", { running, press });
   wall.use(data);
   return () => { wall.stop(); walls.delete(parentElement); };
 }
@@ -14,272 +13,238 @@ export default function ({ parentElement, data }) {
 class Wall {
   constructor(root) {
     this.$ = (q) => root.querySelector(q);
-    this.time = 0; this.chosen = null; this.spoken = new Set(); this.video = null; this.sound = new Audio();
+    this.big = 0; this.held = null; this.spoken = new Set(); this.sound = new Audio();
+    const look = getComputedStyle(this.$(".wall"));
+    [this.night, this.text, this.warn, this.danger, this.sign] = ["--night", "--text", "--warn", "--stop", "--sign"].map((name) => look.getPropertyValue(name).trim());
+    this.colour = [this.text, this.warn, this.warn, this.danger];  // by severity, 0 = nothing wrong
     this.$(".play").onclick = () => (this.playing ? this.pause() : this.play());
     this.$(".scrub input").oninput = (e) => { const time = Number(e.target.value); this.pause(); this.seek(time); };
-    this.$(".maptoggle").onclick = (e) => {
-      const show = this.$(".plan").hasAttribute("hidden");
-      this.$(".plan").toggleAttribute("hidden", !show); e.currentTarget.setAttribute("aria-pressed", show);
+    this.$(".held button").onclick = () => this.hold(null);
+    this.$(".robot").onclick = () => { this.robot(!this.on); this.press = Date.now(); this.tell(this.on, this.press); };
+    this.$(`.voice [value="${voice}"]`).checked = true;
+    this.$(".voice").onchange = (e) => { voice = e.target.value; this.sound.pause(); if (voice && this.top) this.say(this.top); };
+    this.$(".map").onclick = (e) => { this.mapped = !this.mapped; e.currentTarget.setAttribute("aria-pressed", this.mapped); this.draw(); };
+    document.addEventListener("keydown", (this.keys = (e) => this.key(e)));
+    this.sizes = new ResizeObserver((all) => {
+      const sharp = Math.min(devicePixelRatio || 1, 2);
+      for (const { target: c } of all) Object.assign(c, { width: c.clientWidth * sharp, height: c.clientHeight * sharp, sharp });
       this.draw();
-    };
-    new ResizeObserver(() => this.draw()).observe(this.$(".stage"));
+    });
+    this.sizes.observe(this.$(".big"));
   }
 
   use(data) {
-    this.data = data; this.spoken.clear(); this.shown = null;
-    this.rooms = Object.fromEntries(Object.keys(data.cameras).map((n) => [n, this.limits(n)]));
-    this.scrubBars();
-    if (!this.video) this.build(); else this.draw();
+    if (this.press && this.press !== data.press) return;  // an older answer: the one for the last press is on its way
+    this.data = data; this.spoken.clear();
+    this.alerts = data.cameras.flatMap((cam, i) => cam.alerts.map((a) => ({ ...a, camera: i })));
+    this.rooms = data.cameras.map((cam) => this.limits(cam));
+    this.robot(data.robot); this.lanes();
+    if (this.video) this.draw(); else this.build();
   }
 
   build() {
-    const names = Object.keys(this.data.cameras), [w, h] = this.data.size;
+    this.tiles = this.data.cameras.map((cam, i) => {
+      const tile = add(this.$(".alarms"), "button", "thumb"); tile.type = "button"; tile.onclick = () => this.hold(i);
+      tile.canvas = add(tile, "canvas"); add(tile, "b", "", `${cam.number} ${cam.place}`);
+      const state = add(tile, "span"); tile.state = add(state, "span"); tile.more = add(state, "span");
+      this.sizes.observe(tile.canvas);
+      return tile;
+    });
     // All cameras are in one video, two by two. Its own time drives the boxes and the alarms, so they always fit the picture.
     this.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, loop: true, preload: "auto" });
-    this.picture = Object.assign(document.createElement("canvas"), { width: 2 * w, height: 2 * h });  // the last good picture
     this.video.onseeked = () => this.draw();
-    // Fetched as bytes, so that jumping to any moment works on every server.
-    fetch("app/static/cameras.mp4").then((r) => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); })
-      .then((bytes) => {
-        this.video.onloadeddata = () => { this.seek(this.time); if (this.playing) this.play(); };
-        this.video.src = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
-      })
-      .catch(() => { this.$(".headline b").textContent = "Camera feed could not be loaded — please reload"; });
-    for (let i = 0; i < names.length - 1; i++) {
-      const thumb = add(this.$(".thumbs"), "button", "thumb"); thumb.type = "button"; thumb.title = "Show on the big screen";
-      add(thumb, "canvas"); add(thumb, "span", "tag");
-      const pick = () => { this.chosen = thumb.dataset.name; this.chosenUntil = performance.now() + 8000; this.draw(); };
-      thumb.onclick = pick;
-    }
+    this.video.onloadeddata = () => { this.$(".wait").hidden = true; this.seek(this.time); if (this.playing) this.play(); };
+    this.video.onerror = () => { this.$(".wait").textContent = "The camera pictures could not be loaded. Please load this page again."; clip = null; };
+    // Fetched as a whole, so that jumping to any moment works on every server.
+    clip ??= fetch("app/static/cameras.mp4").then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b));
+    clip.then((url) => { this.video.src = url; }, this.video.onerror);
     this.$(".scrub input").max = this.data.seconds;
-    this.seek(this.data.start);
-    this.play();
+    this.seek(this.data.start); this.play();
   }
 
   play() {
-    this.playing = true; this.$(".play").textContent = "❙❙ Pause";
+    this.state(true);
     // Only a browser that forbids playing pauses the wall. A play that was cut short by a jump is fine.
     if (this.video.src) this.video.play().catch((e) => { if (e.name === "NotAllowedError") this.pause(); });
     cancelAnimationFrame(this.timer); this.timer = requestAnimationFrame(() => this.tick());
   }
 
-  pause() {
-    this.playing = false; this.$(".play").textContent = "▶ Play"; cancelAnimationFrame(this.timer);
-    this.video.pause();
-    this.draw();
-  }
+  pause() { this.state(false); cancelAnimationFrame(this.timer); this.video.pause(); this.draw(); }
 
-  stop() { this.pause(); this.sound.pause(); URL.revokeObjectURL(this.video.src); }
+  state(playing) { this.playing = playing; this.$(".play").classList.toggle("on", playing); this.$(".play").setAttribute("aria-label", playing ? "Pause" : "Play"); }
+
+  stop() { this.pause(); this.sound.pause(); this.sizes.disconnect(); document.removeEventListener("keydown", this.keys); }
 
   seek(time) {
-    this.time = time; this.spoken.clear();
-    if (this.video.readyState) this.video.currentTime = time;
+    this.time = Math.min(Math.max(time, 0), this.data.seconds - 0.05); this.spoken.clear();
+    if (this.video.readyState) this.video.currentTime = this.time;
     this.draw();
   }
 
   tick() {
-    if (!this.playing) return;
     if (this.video.readyState > 1 && !this.video.seeking) {
       const time = this.video.currentTime;
       if (time < this.time - 1) this.spoken.clear();  // the video starts again
-      this.time = Math.min(time, this.data.seconds - 0.01);
+      if (Math.floor(time * 24) !== Math.floor(this.time * 24)) {  // the video has 24 pictures per second: draw each one once
+        this.time = Math.min(time, this.data.seconds - 0.05); this.draw();
+      }
     }
-    this.draw();
     this.timer = requestAnimationFrame(() => this.tick());
   }
 
-  // ---------- what is happening now ----------
-  active(name) {
-    return this.data.cameras[name].alerts.filter((a) => a.start <= this.time && (a.end === null || a.end > this.time));
+  key(e) {  // space plays and pauses, the arrows move the time, unless another control needs the key
+    const on = e.composedPath()[0], line = on === this.$(".scrub input"), step = { ArrowLeft: -0.5, ArrowRight: 0.5 }[e.key];
+    const needed = (q) => !line && on.closest?.(q);
+    if (e.key === " " && !needed("button, a, input, select, textarea")) this.$(".play").click();
+    else if (step && !needed("input, select, textarea")) { this.pause(); this.seek(this.time + step); }
+    else return;
+    e.preventDefault();
   }
 
-  level(name) { return Math.max(0, ...this.active(name).map((a) => a.severity)); }
+  hold(i) { this.held = i; this.draw(); }
 
-  people(name) {  // boxes were checked 8 times per second; slide them smoothly in between
-    const frames = this.data.cameras[name].people, at = Math.min(this.time * this.data.fps, frames.length - 1), n = Math.floor(at);
-    const next = new Map((frames[n + 1] || []).map((p) => [p.id, p]));
-    return frames[n].map((p) => {
-      const q = next.get(p.id);
-      return q ? { ...p, box: p.box.map((v, i) => v + (q.box[i] - v) * (at - n)) } : p;
+  robot(on) { this.on = on; this.$(".robot").setAttribute("aria-checked", on); put(this.$(".robot span"), on ? "Robot running" : "Robot stopped"); }
+
+  // ---------- what is happening now ----------
+  draw() {
+    if (!this.video) return;
+    const now = this.time, going = this.alerts.filter((a) => a.start <= now && (a.end === null || a.end > now));
+    const same = (a, b) => a.camera === b.camera && a.who === b.who;
+    const live = going.filter((a) => a.kind !== "approach" || !going.some((b) => b.kind === "robot" && same(a, b)))  // inside: the early warning is over
+      .sort((a, b) => b.severity - a.severity || b.start - a.start);
+    this.plate(live[0]); this.others(live); this.speak(live);
+    const line = this.$(".scrub input"); line.value = now; line.setAttribute("aria-valuetext", this.clock(now)); put(this.$("time"), this.clock(now));
+    const ready = this.video.readyState > 1 && !this.video.seeking;  // while it jumps, the last picture stays
+    if (ready) this.camera(this.$(".big"), this.big, true);
+    this.tiles.forEach((tile, i) => { if (this.mapped) this.plan(tile.canvas, i); else if (ready) this.camera(tile.canvas, i); });
+  }
+
+  plate(top) {  // the most serious alarm
+    const seconds = top && Math.floor(this.time - top.start), key = top ? `${top.kind} ${top.camera} ${top.who}` : "ok";
+    put(this.$(".since"), top ? ` · ${seconds ? `for ${seconds} s` : "just now"}` + (top.ahead ? ` · warned ${top.ahead.toFixed(1)} s earlier` : "") : "");
+    this.top = top;
+    if (key === this.shown) return;
+    this.shown = key;
+    const box = this.$(".headline"); box.className = `headline level${top ? top.severity : 0}`;
+    this.$(".headline img").src = `app/static/signs/${top ? top.kind : "ok"}.svg`;
+    put(this.$(".headline b"), top ? top.text : "All clear");
+    put(this.$(".headline p span"), top ? this.data.cameras[top.camera].place + (top.who === "Camera" ? "" : ` · ${top.who}`) : "");
+    flash(box, { transform: "scale(1.04)" });
+  }
+
+  others(live) {  // the most serious camera gets the big screen; each small camera tells its own alarm
+    const big = this.held ?? (live.length ? live[0].camera : this.big);
+    if (big !== this.big) { this.big = big; flash(this.$(".big"), { opacity: 0.2 }); }
+    this.$(".held").hidden = this.held === null; put(this.$(".held span"), `Camera ${this.data.cameras[big].number} stays here`);
+    this.tiles.forEach((tile, i) => {
+      const mine = live.filter((a) => a.camera === i && (a !== live[0] || i !== big)), first = mine[0];
+      tile.className = `thumb level${first ? first.severity : 0}${i === big ? " shown" : ""}`; tile.setAttribute("aria-pressed", this.held === i);
+      put(tile.state, first ? first.short : i === big ? "On the big screen" : "No alarm"); put(tile.more, mine.length > 1 ? `+${mine.length - 1}` : "");
     });
   }
 
-  before(name, id) {  // the same person one second ago
-    const frames = this.data.cameras[name].people, n = Math.max(Math.floor(this.time * this.data.fps) - this.data.fps, 0);
-    return frames[n].find((p) => p.id === id);
+  speak(live) {
+    const fresh = live.find((a) => this.time - a.start < 0.5 && !this.spoken.has(a));
+    if (this.playing && voice && fresh && (this.sound.paused || fresh.severity > this.loud)) this.say(fresh);  // never cut off a more serious one
   }
 
-  draw() {
-    if (!this.video) return;
-    const names = Object.keys(this.data.cameras), newest = (n) => Math.max(0, ...this.active(n).filter((a) => a.severity === this.level(n)).map((a) => a.start));
-    let order = [...names].sort((a, b) => this.level(b) - this.level(a) || newest(b) - newest(a));  // the most serious camera gets the big screen
-    if (this.chosen && performance.now() < this.chosenUntil) order = [this.chosen, ...order.filter((n) => n !== this.chosen)];
-    if (this.video.readyState > 1 && !this.video.seeking) this.picture.getContext("2d").drawImage(this.video, 0, 0);
-    this.camera(this.$(".big"), order[0], true);
-    [...this.$(".thumbs").children].forEach((thumb, i) => { thumb.dataset.name = order[i + 1]; this.camera(thumb.querySelector("canvas"), order[i + 1], false, thumb); });
-    if (!this.$(".plan").hasAttribute("hidden")) this.plan(names);
-    this.updateBig(order[0]);
-    this.alarms(names);
-    const total = this.data.seconds;
-    this.$(".scrub .fill").style.width = `${this.time / total * 100}%`;
-    this.$(".scrub input").value = this.time;
+  say(alarm) {
+    this.spoken.add(alarm); this.loud = alarm.severity;
+    this.sound.src = `app/static/sounds/${voice}_${alarm.kind}.mp3`; this.sound.play().catch(() => {});
   }
 
-  // ---------- draw one camera, cropped to fill its box ----------
-  camera(canvas, name, big, thumb) {
-    const g = canvas.getContext("2d"), [w, h] = this.data.size, cam = this.data.cameras[name];
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
+  people(i) {  // boxes were checked 8 times per second; slide them smoothly in between
+    const frames = this.data.cameras[i].people, at = Math.min(this.time * this.data.fps, frames.length - 1), n = Math.floor(at);
+    const next = new Map((frames[n + 1] || []).map((p) => [p.id, p]));
+    return frames[n].map((p) => {
+      const q = next.get(p.id);
+      return q ? { ...p, box: p.box.map((v, k) => v + (q.box[k] - v) * (at - n)) } : p;
+    });
+  }
+
+  // ---------- one camera picture ----------
+  camera(canvas, i, big) {
+    const g = canvas.getContext("2d"), [w, h] = this.data.size, { width: cw, height: ch, sharp } = canvas;
     if (!cw || !ch) return;
-    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#05080b"; g.fillRect(0, 0, cw, ch);
-    const scale = Math.max(cw / w, ch / h), place = cam.number - 1;              // fill the box, crop the overflow
-    g.setTransform(scale, 0, 0, scale, (cw - w * scale) / 2, (ch - h * scale) / 2);
-    g.imageSmoothingQuality = "high";
-    g.drawImage(this.picture, (place % 2) * w, (place > 1) * h, w, h, 0, 0, w, h);
-    const unit = big ? 1 : 2.4;
-    for (const z of cam.zones) {
-      const closed = z.robot && this.data.robot, pts = z.points.map(([x, y]) => [x * w, y * h]);
-      shape(g, pts);
-      if (closed) { g.fillStyle = hatch(g, RED, 14); g.fill(); }
-      else { g.fillStyle = "rgba(90,170,255,0.10)"; g.fill(); }
-      g.strokeStyle = closed ? RED : "rgba(150,200,255,0.9)"; g.lineWidth = 2 * unit;
-      g.setLineDash(closed ? [] : [11 * unit, 7 * unit]); g.stroke(); g.setLineDash([]);
-      if (big) {
-        const x = Math.min(...pts.map((p) => p[0])), y = Math.max(...pts.map((p) => p[1]));
-        pill(g, z.robot ? `${z.name} · robot ${this.data.robot ? "running" : "stopped"}` : z.name, x, y, 15, closed ? RED : "#8fd0ff");
-      }
+    const scale = Math.max(cw / w, ch / h), px = sharp / scale * (cw / sharp < 700 ? 0.75 : 1);  // fill the box; px = one point on the screen
+    g.setTransform(scale, 0, 0, scale, (cw - w * scale) / 2, ch - h * scale);  // only the ceiling is cut: people and zones are lower
+    g.drawImage(this.video, (i % 2) * w, (i > 1) * h, w, h, 0, 0, w, h);
+    for (const z of this.data.cameras[i].zones) {
+      const closed = z.robot && this.data.robot;
+      if (!closed && !big) continue;
+      shape(g, z.points.map(([x, y]) => [x * w, y * h]));
+      if (closed) { g.globalAlpha = 0.15; g.fillStyle = this.danger; g.fill(); g.globalAlpha = 1; }
+      g.strokeStyle = closed ? tape(g, this.danger, px) : this.text; g.lineWidth = (closed ? (big ? 8 : 4) : 2) * px; g.stroke();
+      if (!closed && cw / sharp > 700) this.label(g, z.name, Math.min(...z.points.map((q) => q[0])) * w, Math.max(...z.points.map((q) => q[1])) * h, 0, px * 0.75);
     }
-    for (const p of this.people(name)) {
-      const [x1, y1, x2, y2] = p.box, colour = BOX[p.level];
-      g.save();
-      if (p.level) { g.shadowColor = colour; g.shadowBlur = 12 * unit; }
-      g.strokeStyle = colour; g.lineWidth = (p.level ? 3 : 1.5) * unit; corners(g, x1, y1, x2, y2, Math.min((x2 - x1) * 0.28, 22));
-      g.restore();
-      if (big && p.approach) this.arrow(g, p, this.before(name, p.id));
-      if (big && (p.level || p.approach)) pill(g, `${p.id}  ${p.why}`, x1 - 1, y1, 16, colour, true);
-      else if (big) pill(g, `${p.id}`, x1 - 1, y1, 15, "rgba(255,255,255,0.75)");
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    if (thumb) {
-      const level = this.level(name);
-      thumb.className = `thumb level${level}`;
-      const tag = thumb.querySelector(".tag"), text = `${cam.number} · ${cam.place}` + (level ? ` · ${LABEL[level]}` : "");
-      if (tag.textContent !== text) tag.textContent = text;
+    for (const p of this.people(i)) {
+      if (!big && !p.level) continue;
+      const [x1, y1, x2, y2] = p.box;
+      g.strokeStyle = this.colour[p.level]; g.lineWidth = (p.level ? 3 : 1.5) * px; g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      if (big && p.approach) this.arrow(g, i, p, px);
+      if (big) this.label(g, p.level ? `${p.id}  ${p.why}` : p.unclear ? `${p.id} ?` : `${p.id}`, x1 - 1.5 * px, y1, p.level, px);
     }
   }
 
-  arrow(g, p, old) {  // where this person will be in two seconds
+  label(g, text, x, bottom, level, px) {
+    g.font = `600 ${22 * px}px ${this.sign}`;
+    const wide = g.measureText(text).width + 16 * px, left = Math.min(x, this.data.size[0] - wide);
+    g.fillStyle = level ? this.colour[level] : this.night; g.fillRect(left, bottom - 30 * px, wide, 30 * px);
+    g.fillStyle = level === 1 || level === 2 ? this.night : "#fff"; g.fillText(text, left + 8 * px, bottom - 8 * px);
+  }
+
+  arrow(g, i, p, px) {  // where this person will be in two seconds
+    const old = this.data.cameras[i].people[Math.max(Math.floor((this.time - 1) * this.data.fps), 0)].find((q) => q.id === p.id);
     if (!old) return;
-    const [x, y] = this.feet(p), [a, b] = this.feet(old), [w, h] = this.data.size;
-    const from = [x * w, y * h], to = [(x + (x - a) * 2) * w, (y + (y - b) * 2) * h], turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
-    for (const [colour, width] of [["#05080b", 11], [YELLOW, 6]]) {
-      g.save(); g.strokeStyle = g.fillStyle = colour; g.lineWidth = width; g.lineJoin = "miter";
-      g.beginPath(); g.moveTo(...from); g.lineTo(...to); g.stroke();
-      g.translate(...to); g.rotate(turn); g.beginPath(); g.moveTo(20, 0); g.lineTo(-6, -13); g.lineTo(-6, 13); g.closePath();
-      g.lineWidth = width - 6; if (width > 6) g.stroke(); g.fill(); g.restore();
-    }
-  }
-
-  updateBig(name) {
-    const cam = this.data.cameras[name], level = this.level(name);
-    this.$(".cam .num").textContent = cam.number;
-    this.$(".cam .place").textContent = cam.place;
+    const [w, h] = this.data.size, [x, y] = this.feet(p), [a, b] = this.feet(old), dx = (x - a) * 2 * w, dy = (y - b) * 2 * h, long = Math.hypot(dx, dy), s = 14 * px;
+    g.save(); g.translate(x * w, y * h); g.rotate(Math.atan2(dy, dx));
+    shape(g, [[0, -s / 3], [long - s, -s / 3], [long - s, -s], [long + s / 2, 0], [long - s, s], [long - s, s / 3], [0, s / 3]]);
+    g.strokeStyle = this.night; g.lineWidth = 6 * px; g.stroke(); g.fillStyle = this.warn; g.fill(); g.restore();
   }
 
   // ---------- floor map ----------
   feet(p) { const [w, h] = this.data.size; return [(p.box[0] + p.box[2]) / 2 / w, p.box[3] / h]; }
 
-  floor(name, [x, y]) {  // a floor point further up in the picture is further away from the camera
-    const depth = 1 / Math.max(y - this.data.cameras[name].horizon, 0.08);
+  floor(cam, [x, y]) {  // a floor point further up in the picture is further away from the camera
+    const depth = 1 / Math.max(y - cam.horizon, 0.08);
     return [(x - 0.5) * depth, depth];
   }
 
-  limits(name) {  // the part of the floor that this room must show
-    const cam = this.data.cameras[name];
-    const spots = [...cam.zones.flatMap((z) => z.points), ...cam.people.flat().map((p) => this.feet(p))].map((q) => this.floor(name, q));
+  limits(cam) {  // the part of the floor that this room must show
+    const spots = [...cam.zones.flatMap((z) => z.points), ...cam.people.flat().map((p) => this.feet(p))].map((q) => this.floor(cam, q));
     const xs = spots.map((q) => q[0]), ys = spots.map((q) => q[1]);
     return spots.length ? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] : [-1, 1, 1, 3];
   }
 
-  plan(names) {
-    const canvas = this.$(".plan canvas"), g = canvas.getContext("2d"), W = 704, H = 430, w = 340, h = 203;
-    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
-    g.fillStyle = "#070b0f"; g.fillRect(0, 0, W, H);
-    names.forEach((name, i) => {
-      const cam = this.data.cameras[name], left = 12 + (i % 2) * w, top = 12 + (i > 1) * h, [x0, x1, y0, y1] = this.rooms[name], level = this.level(name);
-      if (level) { g.fillStyle = level === 3 ? "rgba(255,59,71,0.18)" : "rgba(255,194,30,0.16)"; g.fillRect(left, top, w, h); }
-      const spot = (q) => { const [x, y] = this.floor(name, q); return [left + 60 + (x - x0) / (x1 - x0) * (w - 100), top + h - 34 - (y - y0) / (y1 - y0) * (h - 84)]; };
-      for (const z of cam.zones) {
-        const closed = z.robot && this.data.robot;
-        shape(g, z.points.map(spot)); if (closed) { g.fillStyle = hatch(g, RED, 12); g.fill(); }
-        g.strokeStyle = closed ? RED : "rgba(150,200,255,0.8)"; g.lineWidth = closed ? 3 : 2; g.stroke();
-      }
-      for (const p of this.people(name)) {
-        const [x, y] = spot(this.feet(p));
-        g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = p.level ? BOX[p.level] : "#35c98a"; g.fill(); g.strokeStyle = "#05080b"; g.lineWidth = 2.5; g.stroke();
-        g.fillStyle = "#05080b"; g.font = "700 18px Barlow, sans-serif"; g.textAlign = "center"; g.fillText(p.id, x, y + 6); g.textAlign = "left";
-      }
-      g.fillStyle = "#cfdae1"; g.font = "600 21px Barlow, sans-serif"; g.fillText(`${cam.number}  ${cam.place}`, left + 14, top + 28);
-      g.save(); g.fillStyle = "#8aa0ac"; g.translate(left + 24, top + h - 22); g.fillRect(-10, -6, 15, 12); g.beginPath(); g.moveTo(5, 0); g.lineTo(13, -7); g.lineTo(13, 7); g.fill(); g.restore();  // camera
-    });
-    g.strokeStyle = "#8aa0ac"; g.lineWidth = 7; g.strokeRect(12, 12, 2 * w, 2 * h);  // walls, with a door between the rooms
-    g.lineWidth = 5; g.beginPath();
-    for (const y of [12, 12 + h]) { g.moveTo(12 + w, y); g.lineTo(12 + w, y + 75); g.moveTo(12 + w, y + 130); g.lineTo(12 + w, y + h); }
-    for (const x of [12, 12 + w]) { g.moveTo(x, 12 + h); g.lineTo(x + 215, 12 + h); g.moveTo(x + 280, 12 + h); g.lineTo(x + w, 12 + h); }
-    g.stroke();
-  }
-
-  // ---------- alarms ----------
-  alarms(names) {
-    const now = this.time, begun = names.flatMap((n) => this.data.cameras[n].alerts).filter((a) => a.start <= now);
-    const live = begun.filter((a) => a.end === null || a.end > now).sort((a, b) => b.severity - a.severity || b.start - a.start);
-    const top = live[0], level = top ? top.severity : 0;
-    this.$(".wall").className = `wall level${level}`;
-    const sign = this.$(".headline .sign");
-    sign.toggleAttribute("hidden", !top); if (top) sign.src = `app/static/signs/${top.kind}.svg`;
-    const headline = top ? top.headline : "All clear", where = top ? `${top.camera} · ${top.zone} · ${top.who}` : "All cameras normal";
-    if (this.$(".headline b").textContent !== headline) this.$(".headline b").textContent = headline;
-    if (this.$(".headline small").textContent !== where) this.$(".headline small").textContent = where;
-    this.$("time").textContent = this.clock(now);
-    const unsure = names.reduce((sum, n) => sum + this.people(n).filter((p) => p.unclear).length, 0);
-    const check = this.$(".check"); check.toggleAttribute("hidden", !unsure);
-    if (unsure) check.textContent = `${unsure} to check`;
-
-    const key = live.map((a) => a.id).join();
-    if (key !== this.shown) {
-      this.shown = key;
-      this.$(".alarms").replaceChildren(...live.map((a) => this.chip(a)));
+  plan(canvas, i) {  // the same room from above, with the camera at the lower edge
+    const g = canvas.getContext("2d"), cam = this.data.cameras[i], { sharp } = canvas, w = canvas.width / sharp, h = canvas.height / sharp, [x0, x1, y0, y1] = this.rooms[i];
+    const spot = (q) => { const [x, y] = this.floor(cam, q); return [24 + (x - x0) / (x1 - x0) * (w - 48), h - 18 - (y - y0) / (y1 - y0) * (h - 62)]; };
+    g.setTransform(sharp, 0, 0, sharp, 0, 0); g.clearRect(0, 0, w, h);
+    for (const z of cam.zones) {
+      const closed = z.robot && this.data.robot;
+      shape(g, z.points.map(spot)); if (closed) { g.globalAlpha = 0.35; g.fillStyle = this.danger; g.fill(); g.globalAlpha = 1; }
+      g.strokeStyle = closed ? tape(g, this.danger, 1) : this.text; g.lineWidth = closed ? 4 : 1.5; g.stroke();
     }
-    for (const span of this.$(".alarms").querySelectorAll("[data-start]")) {
-      const seconds = `${Math.floor(now - span.dataset.start)}s`; if (span.textContent !== seconds) span.textContent = seconds;
-    }
-    const fresh = live.find((a) => now - a.start < 0.5 && !this.spoken.has(a.id));
-    if (this.playing && this.data.voice && fresh) {
-      this.spoken.add(fresh.id);
-      this.sound.src = `app/static/sounds/${this.data.voice}_${fresh.kind}.mp3`; this.sound.play().catch(() => {});
+    g.textAlign = "center"; g.font = `600 17px ${this.sign}`;
+    for (const p of this.people(i)) {
+      const [x, y] = spot(this.feet(p));
+      g.beginPath(); g.arc(x, y, 11, 0, 7); g.fillStyle = this.colour[p.level]; g.fill(); g.strokeStyle = this.night; g.lineWidth = 2; g.stroke();
+      g.fillStyle = p.level === 3 ? "#fff" : this.night; g.fillText(p.id, x, y + 6);
     }
   }
 
-  chip(a) {
-    const chip = add(null, "div", `chip level${a.severity}`);
-    const sign = add(chip, "img"); sign.src = `app/static/signs/${a.kind}.svg`; sign.alt = "";
-    const text = add(chip, "div");
-    add(text, "b", "", a.headline);
-    add(text, "small", "", `${a.camera} · ${a.zone}` + (a.who === "Camera" ? "" : ` · ${a.who.toLowerCase()}`) + (a.seconds_ahead ? ` · warned ${a.seconds_ahead.toFixed(1)}s early` : ""));
-    const time = add(chip, "time"); time.dataset.start = a.start;
-    return chip;
-  }
-
-  scrubBars() {
-    const total = this.data.seconds, bars = document.createDocumentFragment();
-    for (const cam of Object.values(this.data.cameras)) {
-      for (const a of [...cam.alerts].sort((x, y) => x.severity - y.severity)) {
-        const i = add(bars, "i", `level${a.severity}`);
-        i.style.left = `${a.start / total * 100}%`; i.style.width = `${((a.end ?? total) - a.start) / total * 100}%`;
+  // ---------- time line ----------
+  lanes() {
+    const at = (s) => `${s / this.data.seconds * 100}%`, cams = this.data.cameras;
+    this.$(".names").replaceChildren(...cams.map((c) => { const name = add(null, "span", "", `${c.number} `); add(name, "span", "", c.place); return name; }));
+    this.$(".lanes").replaceChildren(...cams.map((c) => {
+      const lane = add(null, "div");
+      for (const a of [...c.alerts].sort((a, b) => a.severity - b.severity)) {  // red last, so that it lies on top
+        Object.assign(add(lane, "i", `level${a.severity}`).style, { left: at(a.start), width: at((a.end ?? this.data.seconds) - a.start) });
       }
-    }
-    this.$(".scrub .bars").replaceChildren(bars);
+      return lane;
+    }));
+    this.$(".times").replaceChildren(...[0, 5, 10].map((s) => { const t = add(null, "span", "", this.clock(s)); t.style.left = at(s); return t; }));
   }
 
   clock(seconds) { return new Date((this.data.clock_start + Math.floor(seconds)) * 1000).toISOString().slice(11, 19); }
@@ -291,36 +256,19 @@ function add(parent, tag, name = "", text = "") {
   return item;
 }
 
-function shape(g, points) {
-  g.beginPath(); points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-}
+function put(item, text) { if (item.textContent !== text) item.textContent = text; }
 
-function corners(g, x1, y1, x2, y2, cut) {  // draw only the four corners of the box, like a camera focus mark
-  g.beginPath();
-  for (const [x, y, dx, dy] of [[x1, y1, 1, 1], [x2, y1, -1, 1], [x1, y2, 1, -1], [x2, y2, -1, -1]]) {
-    g.moveTo(x + dx * cut, y); g.lineTo(x, y); g.lineTo(x, y + dy * cut);
+function flash(item, from) { if (!calm.matches) item.animate([from, {}], 220); }
+
+function shape(g, points) { g.beginPath(); points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }
+
+let stripes;
+function tape(g, colour, px) {  // red and white stripes, like the tape around a real danger area
+  if (!stripes) {
+    stripes = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
+    const t = stripes.getContext("2d"); t.fillStyle = "#fff"; t.fillRect(0, 0, 24, 24); t.fillStyle = colour;
+    for (const x of [-24, 0, 24]) { shape(t, [[x, 24], [x + 24, 0], [x + 36, 0], [x + 12, 24]]); t.fill(); }
   }
-  g.stroke();
-}
-
-const patterns = new Map();
-function hatch(g, colour, size) {  // diagonal stripes, like the paint on a real danger area
-  if (!patterns.has(colour + size)) {
-    const tile = document.createElement("canvas"); tile.width = tile.height = size;
-    const t = tile.getContext("2d"); t.strokeStyle = colour; t.lineWidth = size / 5; t.beginPath();
-    for (const d of [-size, 0, size]) { t.moveTo(d, size); t.lineTo(d + size, 0); }
-    t.globalAlpha = 0.5; t.stroke(); patterns.set(colour + size, tile);
-  }
-  return g.createPattern(patterns.get(colour + size), "repeat");
-}
-
-function pill(g, text, x, bottom, size, accent, solid) {  // a small rounded tag that reads on a dark picture
-  g.font = `600 ${size}px Barlow, "Segoe UI", sans-serif`;
-  const pad = size * 0.5, w = g.measureText(text).width + pad * 2 + 6, high = size + 10;
-  const left = Math.min(Math.max(x, 2), g.canvas.width / g.getTransform().a - w), top = Math.max(bottom - high, 2);
-  g.beginPath(); g.roundRect(left, top, w, high, 4);
-  g.fillStyle = solid ? accent : "rgba(5,8,11,0.78)"; g.fill();
-  g.fillStyle = accent; g.fillRect(left, top, 3, high);
-  g.fillStyle = solid ? (accent === YELLOW ? "#05080b" : "#ffffff") : "#eef3f6";
-  g.fillText(text, left + pad + 4, top + high - size * 0.42);
+  const pattern = g.createPattern(stripes, "repeat"); pattern.setTransform(new DOMMatrix([px, 0, 0, px, 0, 0]));
+  return pattern;
 }

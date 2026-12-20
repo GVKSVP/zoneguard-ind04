@@ -1,4 +1,13 @@
 <div class="gate">
-  <div class="view"><video muted playsinline></video><canvas></canvas><p>The camera is off.</p></div>
-  <button type="button">Start the camera</button>
+  <div class="view">
+    <video muted playsinline></video><canvas></canvas>
+    <div class="off" role="status">
+      <p class="signs"><img src="app/static/signs/helmet.svg" alt="Helmet"><img src="app/static/signs/vest.svg" alt="Safety vest"></p>
+      <b></b><p class="help"></p>
+    </div>
+  </div>
+  <div class="bar">
+    <button type="button">Start the camera</button>
+    <p>Pictures go only to the computer that runs this app, stay in memory and are not saved. Please ask everyone in view first.</p>
+  </div>
 </div>

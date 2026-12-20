@@ -1,21 +1,22 @@
-# Dark control-room look: the screen stays near-black, strong colour only means an alarm.
+# Graphite like a real control room. Colour belongs to the safety signs; buttons and switches are white.
 [theme]
 base = "dark"
-primaryColor = "#4fa8e0"
-backgroundColor = "#05080b"
-secondaryBackgroundColor = "#0f151b"
-textColor = "#eef3f6"
-borderColor = "#2a333a"
-dataframeHeaderBackgroundColor = "#141b22"
+primaryColor = "#f2f4f5"
+backgroundColor = "#0e1215"
+secondaryBackgroundColor = "#171c21"
+textColor = "#f2f4f5"
+linkColor = "#f2f4f5"
+borderColor = "#343e46"
+dataframeHeaderBackgroundColor = "#171c21"
 showWidgetBorder = true
-baseRadius = "none"
-buttonRadius = "none"
+baseRadius = "4px"
+buttonRadius = "4px"
 baseFontSize = 16
 font = "Barlow, 'Segoe UI', sans-serif"
-headingFont = "Barlow, 'Segoe UI', sans-serif"
-headingFontWeights = [700, 700, 600]
-headingFontSizes = ["1.9rem", "1.35rem", "1.1rem"]
-metricValueFontSize = "2rem"
+headingFont = "'Barlow Condensed', Barlow, 'Segoe UI', sans-serif"
+headingFontWeights = [600, 600, 600]
+headingFontSizes = ["2.6rem", "1.8rem", "1.5rem"]
+metricValueFontSize = "2.75rem"
 
 [[theme.fontFaces]]
 family = "Barlow"
@@ -41,6 +42,9 @@ weight = 600
 [server]
 maxUploadSize = 25
 enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

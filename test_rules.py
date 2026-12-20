@@ -1,13 +1,15 @@
 """Tests with exact positions and known answers. No AI model is needed. Run: pytest"""
+import cv2
 import numpy as np
 
 from detector import letterbox, remove_doubles
 from edge import data_per_day, most_cameras, simulate_queue
 from monitor import CameraMonitor, camera_problem
 from report import priorities, report_html, seconds_ahead
-from rules import (MISSING, UNCLEAR, UNKNOWN_ZONE, WEARING, Alert, AlertLog, Detection, Zone, check_scene,
+from rules import (MISSING, UNCLEAR, UNKNOWN_ZONE, WEARING, WHOLE_PICTURE, Alert, AlertLog, Detection, Person, Zone, check_scene,
                    heading_into, inside, judge_gear, scene_problems)
-from tracker import Tracker, overlap
+from tracker import STILL, Tracker, camera_move, overlap
+from video import number_people, people_at, steady_answer
 
 SIZE = (1000, 1000)
 PERSON = (400, 200, 500, 600)      # 100 wide, 400 tall, feet at (450, 600)
@@ -181,13 +183,76 @@ def test_overlap():
     assert overlap((0, 0, 10, 10), (20, 20, 30, 30)) == 0
 
 
-def test_tracker_keeps_numbers_when_people_move_and_vanish():
-    tracker = Tracker()
-    first = lambda x: judge_gear([d("person", (x, 0, x + 100, 300))])
-    assert tracker.update(first(0))[0].id == 1
-    tracker.update([])                                  # missed for one frame
-    assert tracker.update(first(20))[0].id == 1         # same person
-    assert tracker.update(first(600))[0].id == 2        # someone else
+def follow(*pictures, moves=None):
+    """The numbers of the people in each picture. A person is given by the left edge of the box."""
+    tracker, move = Tracker(8), iter(moves or [STILL] * len(pictures))
+    return [tracker.update([d("person", (x, 0, x + 100, 300)) for x in xs], next(move))[1] for xs in pictures]
+
+
+def test_numbers_stay_when_people_move_and_vanish():
+    assert follow([0], [], [20], [20, 600]) == [[1], [], [1], [1, 2]]
+
+
+def test_hidden_person_who_walks_on_keeps_the_number():
+    assert follow([0], [10], [20], *[[]] * 8, [180])[-1] == [1]      # 1 second hidden, 160 pixels further
+    assert follow([0], [10], [20], [180])[-1] == [2]                  # nobody is that fast
+
+
+def test_number_is_free_again_after_a_while_only_if_the_find_was_very_short():
+    assert follow([0], *[[]] * 21, [600])[-1] == [1]
+    assert follow([0], [0], [0], *[[]] * 21, [600])[-1] == [2]
+
+
+def test_moving_camera_does_not_change_numbers():
+    jump = (1, 250, 0)
+    assert follow([0, 150], [250, 400], moves=[STILL, jump]) == [[1, 2], [1, 2]]
+    assert follow([0, 150], [250, 400])[-1] != [1, 2]
+
+
+def test_lost_person_is_carried_by_the_helmet_for_a_short_time():
+    tracker = Tracker(8)
+    tracker.update([d("person", PERSON), d("helmet", HELMET_ON)])
+    only_helmet = [d("helmet", (430, 195, 490, 245))]
+    found, numbers = tracker.update(only_helmet)
+    assert numbers == [1] and found[-1].box == (410, 200, 510, 600)
+    for _ in range(21):
+        found, numbers = tracker.update(only_helmet)
+    assert numbers == []                                              # a helmet on a table is not a person
+
+
+def test_camera_movement_is_measured():
+    big = cv2.GaussianBlur(np.random.default_rng(0).integers(0, 255, (600, 1000, 3), np.uint8), (0, 0), 4)
+    big = cv2.normalize(big, None, 0, 255, cv2.NORM_MINMAX)
+    zoom, right, down = camera_move(big[50:530, 50:898], big[60:540, 80:928])
+    assert abs(zoom - 1) < 0.01 and abs(right + 30) < 2 and abs(down + 10) < 2
+    assert type(right) is float                                       # boxes must stay plain numbers
+    assert camera_move(np.zeros((480, 848, 3), np.uint8), np.zeros((480, 848, 3), np.uint8)) == STILL
+
+
+# --- looking back over an uploaded video ---
+def test_video_counts_each_person_once_and_leaves_out_short_and_small_finds():
+    def at(n):
+        people = [Person(PERSON, id=4, helmet=MISSING if n % 5 else WEARING)]
+        people += [Person((0, 0, 10, 20), id=5)] + [Person((700, 200, 800, 600), id=9, helmet=WEARING)] * (n > 4)
+        return people + [Person((600, 200, 700, 600), id=7)] * (n == 2)
+    checks = [(n / 6, at(n), []) for n in range(12)]
+    alerts = [Alert("helmet", "no helmet", who, "Whole picture", "Your video", 0.5) for who in ("Person 4", "Person 7")]
+    paths, alerts = number_people(checks, alerts, 6)
+    assert [n for n in paths if isinstance(n, int)] == [1, 2]
+    assert [a.who for a in alerts] == ["Person 1"]
+    assert (steady_answer(1, "helmet", paths[1], alerts), steady_answer(2, "helmet", paths[2], alerts)) == (MISSING, WEARING)
+    assert steady_answer(1, "helmet", paths[1], []) == UNCLEAR                       # seen without it, but never long enough for an alert
+    assert [(p.id, kinds(p)) for p in people_at(1.9, paths, alerts, 1 / 6)] == [(1, ["helmet"]), (0, []), (2, [])]
+
+
+def test_box_slides_between_two_checks():
+    paths = {1: [(0, Person((0, 0, 10, 100))), (0.5, Person((20, 0, 30, 100)))]}
+    assert people_at(0.25, paths, [], 1 / 6)[0].box == (10, 0, 20, 100)
+
+
+def test_hidden_feet_do_not_matter_when_one_zone_covers_everything():
+    p = scene(d("no_vest", (405, 670, 495, 820)), zone=Zone("All", WHOLE_PICTURE, ("vest",)), person=(400, 600, 500, 1000))
+    assert kinds(p) == ["vest"] and p.unclear == []
 
 
 # --- cleaning the model output ---
@@ -233,3 +298,13 @@ def test_report_puts_the_most_serious_problem_first_and_names_no_person():
     assert seconds_ahead(alerts, robot) == 1.5 and seconds_ahead(alerts, vest) is None
     page = report_html(alerts, 14, str, "note")
     assert "Robot cell" in page and "Person 7" not in page
+
+
+def test_false_alarms_are_not_counted_but_stay_in_the_list():
+    robot = Alert("robot", "in zone", "Person 7", "Robot cell", "Camera 3", 8.0, 10.0)
+    blind = Alert("camera", "dark", "Camera", "whole camera", "Camera 4", 9.0)   # not ended
+    page = report_html([robot, blind], 14, str, "note", lambda a: "false alarm" if a is robot else "correct")
+    fixes, alerts = page.split("All alerts")
+    assert "Robot cell" not in fixes and "5.0 s" in fixes and "Clean the lens" in fixes
+    assert "Robot cell, Camera 3" in alerts and "false alarm" in alerts
+    assert "src=" not in page.replace("src=\"data:", "")  # the file needs nothing from outside

@@ -1,21 +1,27 @@
 <div class="wall">
-  <div class="stage">
-    <canvas class="big"></canvas>
-    <div class="scrim"></div>
-    <div class="hud">
-      <div class="cam"><span class="num"></span><span class="place"></span></div>
-      <div class="headline"><img class="sign" alt=""><b></b><small></small></div>
-      <div class="meta"><span class="check" hidden></span><time></time></div>
+  <div class="cameras">
+    <div class="stage">
+      <canvas class="big"></canvas>
+      <p class="wait">The camera pictures are loading.</p>
+      <div class="headline" role="status"><img alt=""><div><b></b><p><span></span><span class="since" aria-hidden="true"></span></p></div></div>
+      <div class="held" hidden><span></span><button type="button">Back to automatic</button></div>
     </div>
-    <div class="alarms" aria-live="polite"></div>
-    <div class="plan" hidden><canvas></canvas></div>
+    <div class="alarms"></div>
   </div>
-  <div class="dock">
-    <div class="row">
-      <button class="play" type="button"></button>
-      <div class="thumbs"></div>
-      <button class="maptoggle" type="button" aria-pressed="false">Floor map</button>
+  <div class="bar">
+    <button class="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+    <time></time>
+    <div class="scrub">
+      <div class="names"></div>
+      <div class="track"><div class="lanes"></div><div class="times"></div><input type="range" min="0" step="0.1" aria-label="Time"></div>
     </div>
-    <div class="scrub"><div class="bars"></div><div class="fill"></div><input type="range" min="0" step="0.05" aria-label="Time in the clips"></div>
+    <button class="robot" type="button" role="switch"><i></i><span></span></button>
+    <fieldset class="voice"><legend>Voice</legend>
+      <label><input type="radio" name="voice" value=""><span>Off</span></label>
+      <label><input type="radio" name="voice" value="en"><span>English</span></label>
+      <label><input type="radio" name="voice" value="hi"><span lang="hi">हिन्दी</span></label>
+      <label><input type="radio" name="voice" value="te"><span lang="te">తెలుగు</span></label>
+    </fieldset>
+    <button class="map" type="button" aria-pressed="false">Floor map</button>
   </div>
 </div>

@@ -1,10 +1,13 @@
-"""Build the 7 slides. Run:  python make_slides.py   ->  docs/ZoneGuard_IND04.pptx
+"""Build the cover and the 7 topic slides  ->  docs/ZoneGuard_IND04.pptx
+
+Run:  python make_slides.py "Team name" "Leader (team leader), other members"
 
 Measured numbers are never typed here. They come from the results folder, and a missing number
 shows as "pending". Pictures come from samples and docs/screenshots. Run this file again after
 every new measurement or screenshot. (Changes made by hand in PowerPoint are overwritten.)
 """
 import json
+import sys
 from pathlib import Path
 
 import cv2
@@ -20,8 +23,7 @@ from edge import data_per_day, most_cameras
 from monitor import blur_faces
 from rules import Person
 
-TEAM = "[Team name]"
-MEMBERS = "[Member names]"
+TEAM, MEMBERS = sys.argv[1:3] if len(sys.argv) == 3 else ("[Team name]", "[Member names]")
 
 APP = "https://zoneguard-ind04-glpiug6gypiksqjivvdeyd.streamlit.app"
 OUT = Path("docs/ZoneGuard_IND04.pptx")
@@ -221,7 +223,28 @@ def source(slide, line, width=12.1):
     text(slide, 0.6, 7.0, width, 0.25, line, 11, GREY)
 
 
-# ---------- the 7 slides ----------
+# ---------- the slides ----------
+
+def cover(deck):
+    slide = deck.slides.add_slide(deck.slide_layouts[5])
+    title = slide.shapes.title
+    title.left, title.top, title.width, title.height = Inches(0.6), Inches(0.6), Inches(5.7), Inches(1.0)
+    title.text_frame.margin_left = 0
+    write(title.text_frame, "ZoneGuard", 60, YELLOW, True, PP_ALIGN.LEFT)
+    picture(slide, SHOTS / "camera_3.jpg", 6.6, 0, 6.733, 7.5, "Test scene: two workers near a running robot", True)
+    text(slide, 0.6, 1.65, 5.6, 0.8, "The right safety gear, on the right person, in the right zone", 20, INK, True)
+    facts = [("Team name", TEAM), ("Team leader and members", MEMBERS),
+             ("Problem statement ID", "IND04: Edge-Computed Computer Vision for Real-Time PPE Compliance"),
+             ("Project title", "ZoneGuard: safety gear and robot zone monitor")]
+    for i, (what, value) in enumerate(facts):
+        text(slide, 0.6, 2.6 + i * 0.82, 5.6, 0.8, [(what, 13, GREY, False), (value, 22 if i < 2 else 16, INK, True)])
+    box(slide, 0.6, 5.9, 5.6, 1.0, "ZoneGuard checks camera pictures for helmets and vests, and warns before "
+        "somebody walks into the zone of a running robot.", size=16, color=INK, bold=False, align=PP_ALIGN.LEFT)
+    text(slide, 0.6, 7.05, 5.8, 0.25, "Photo: our test scene, made from Ultralytics Construction-PPE images (CC BY 4.0).", 11, GREY)
+    slide.notes_slide.notes_text_frame.text = (
+        "Hello, this is ZoneGuard for problem IND04. It checks helmets and vests on camera pictures, "
+        "and it warns before somebody walks into the zone of a running robot.")
+
 
 def slide_1(deck):
     slide = new_slide(deck, 1, "Problem Statement", "A helmet in the picture is not always on a head",
@@ -247,8 +270,8 @@ def slide_1(deck):
     text(slide, 0.6, 3.3, 5.5, 0.8, ["Nobody can watch every camera all shift long.", "Counting helmets does not show who is safe."], 18, GREY)
     box(slide, 0.6, 4.3, 5.5, 1.05, [("IND04", 24, INK, True),
         ("Edge-Computed Computer Vision for Real-Time PPE Compliance", 14, INK, False)], align=PP_ALIGN.LEFT)
-    box(slide, 0.6, 5.5, 5.5, 1.15, [(TEAM, 24, INK, True), (MEMBERS, 18, GREY, False)],
-        fill=None, outline=LINE, align=PP_ALIGN.LEFT)
+    box(slide, 0.6, 5.5, 5.5, 1.05, [("So we must ask:", 18, ONLIGHT, False), ("Is the gear worn, by whom, and where?", 20, ONLIGHT, True)],
+        YELLOW, align=PP_ALIGN.LEFT)
     text(slide, 0.6, 6.75, 5.8, 0.6, [
         "*All causes; some states sent no data. Source: DGFASLI, Reference Note 2024, Table 8(c).",
         "Photo: test scene made by us from Ultralytics Construction-PPE images (CC BY 4.0)."], 11, GREY)
@@ -413,7 +436,7 @@ def slide_7(deck):
 def main():
     deck = new_deck()
     camera_pictures()
-    for make in (slide_1, slide_2, slide_3, slide_4, slide_5, slide_6, slide_7):
+    for make in (cover, slide_1, slide_2, slide_3, slide_4, slide_5, slide_6, slide_7):
         make(deck)
     OUT.parent.mkdir(exist_ok=True)
     deck.core_properties.title = "ZoneGuard - IND04"
